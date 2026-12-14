@@ -60,6 +60,8 @@ test("small screens retain all key controls without horizontal overflow", async 
 test("official Unitree Go2 loads and completes joint and 6D safety scans", async ({
   page,
 }) => {
+  // CI renders the Go2 meshes in software and runs two scans.
+  if (process.env.CI) test.setTimeout(360_000);
   const pageErrors = [];
   page.on("pageerror", (error) => {
     pageErrors.push(error.message);
