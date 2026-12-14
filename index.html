@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta id="theme-color" name="theme-color" content="#07090d" />
+    <link rel="icon" type="image/svg+xml" href="/brand/techabj-mark.svg" />
+    <meta
+      name="description"
+      content="TechABJ 的本地机器人模型配置与安全范围工作台"
+    />
+    <title>TECHABJ · ROBOTICS WORKBENCH T1</title>
+    <script>
+      if (location.protocol === "file:")
+        document.documentElement.dataset.localFile = "";
+    </script>
+    <style>
+      html[data-local-file] body {
+        margin: 0;
+        min-height: 100vh;
+        color: #e7edf2;
+        background:
+          radial-gradient(ellipse at 78% 0%, #123441 0, transparent 42%),
+          #080c10;
+        font-family: Inter, "Segoe UI", system-ui, sans-serif;
+      }
+      html[data-local-file] #file-open-warning {
+        display: grid !important;
+      }
+      html[data-local-file] .app-shell {
+        display: none !important;
+      }
+      #file-open-warning {
+        box-sizing: border-box;
+        display: none;
+        min-height: 100vh;
+        padding: clamp(28px, 8vw, 96px);
+        align-content: center;
+        justify-items: start;
+      }
+      .file-warning-card {
+        width: min(720px, 100%);
+        padding: clamp(24px, 5vw, 48px);
+        border: 1px solid #24434d;
+        background: #0c1319;
+        box-shadow: 0 24px 100px #0008;
+      }
+      .file-warning-brand,
+      .file-warning-kicker {
+        color: #65dfc2;
+        font:
+          600 12px/1.5 "Segoe UI",
+          sans-serif;
+        letter-spacing: 0.16em;
+      }
+      .file-warning-card h1 {
+        margin: 26px 0 12px;
+        font-size: clamp(28px, 5vw, 44px);
+        font-weight: 500;
+        letter-spacing: -0.04em;
+      }
+      .file-warning-card p,
+      .file-warning-card li {
+        color: #b3c0ca;
+        font-size: 15px;
+        line-height: 1.75;
+      }
+      .file-warning-card ol {
+        padding-left: 22px;
+      }
+      .file-warning-card code {
+        color: #e7edf2;
+        background: #172128;
+        padding: 2px 6px;
+      }
+      .file-warning-footer {
+        margin-top: 30px;
+        color: #72828e;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="file-open-warning" role="alert">
+      <section class="file-warning-card">
+        <div class="file-warning-brand">TECHABJ · ROBOTICS WORKBENCH · T1</div>
+        <h1>请通过本地启动器打开工作台</h1>
+        <p>
+          这个页面不能直接从文件夹运行。当前使用的是浏览器文件模式，3D
+          模块和样式表需要由本机工作台服务加载。
+        </p>
+        <ol>
+          <li>关闭这个页面，回到项目文件夹。</li>
+          <li>首次运行请先按 README 安装 Node.js 22+ 与项目依赖。</li>
+          <li>
+            双击 <code>启动.bat</code>；启动器会检查服务并打开正确的本地地址。
+          </li>
+          <li>结束后双击 <code>关闭.bat</code>。</li>
+        </ol>
+        <p class="file-warning-footer">
+          本地运行 · 不会上传模型文件 · 理工阿白菌
+        </p>
+      </section>
+    </main>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="TechABJ Robotics Workbench 首页"
+          ><img
+            class="brand-mark"
+            id="brand-icon"
+            src="/brand/techabj-mark.svg"
+            alt=""
+          /><span>TECHABJ <b>ROBOTICS WORKBENCH · T1</b></span></a
+        >
+        <div class="topbar-center">
+          <span class="status-pill"
+            ><span class="live-dot"></span>LOCAL ·
+            <span id="system-status">READY</span></span
+          ><span id="configuration-state" class="config-state">未配置</span
+          ><span class="separator">/</span
+          ><span id="model-name">正在连接模型</span>
+        </div>
+        <div class="topbar-actions">
+          <button
+            class="button button-small"
+            id="undo-config"
+            title="撤销配置 (Ctrl+Z)"
+            disabled
+          >
+            ↶ 撤销</button
+          ><button
+            class="button button-small"
+            id="redo-config"
+            title="重做配置 (Ctrl+Y)"
+            disabled
+          >
+            ↷ 重做</button
+          ><button class="button button-quiet" id="load-folder">
+            打开文件夹</button
+          ><button class="button button-quiet" id="load-model">打开 URDF</button
+          ><button class="button button-quiet utility-link" id="help-button">
+            帮助</button
+          ><button class="button button-quiet utility-link" id="about-button">
+            关于</button
+          ><button
+            id="theme-toggle"
+            class="button button-small"
+            title="切换浅色主题"
+            aria-label="切换浅色主题"
+          >
+            ☼</button
+          ><button
+            id="language-toggle"
+            class="button button-small"
+            title="切换英文界面"
+            aria-label="切换英文界面"
+          >
+            EN</button
+          ><button class="button button-quiet" id="open-project">
+            打开工程</button
+          ><button class="button button-quiet" id="save-project">
+            保存工程</button
+          ><button class="button button-primary" id="export-urdf">
+            导出模型
+          </button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="sidebar">
+          <div class="side-heading">
+            <span>模型结构</span
+            ><button id="refresh-model" class="icon-button" title="重新解析">
+              ↻
+            </button>
+          </div>
+          <div class="robot-card">
+            <span class="robot-glyph">◇</span>
+            <div>
+              <strong id="robot-label">等待模型</strong
+              ><small id="robot-summary">导入 URDF 文件开始配置</small>
+            </div>
+          </div>
+          <label class="search-label" for="part-search">查找零件或关节</label
+          ><input
+            id="part-search"
+            class="number-field"
+            type="search"
+            placeholder="输入名称筛选"
+          />
+          <div id="structure-tree" class="structure-tree">
+            <div class="empty-state">导入 URDF 或打开示例</div>
+          </div>
+          <div class="sidebar-bottom">
+            <button id="sample-model" class="sample-link">
+              载入 Unitree Go2 实机描述 <span>↗</span>
+            </button>
+            <div class="side-note">URDF 与网格来源见项目许可文件</div>
+          </div>
+        </aside>
+
+        <section class="viewport-column">
+          <div class="viewport-toolbar">
+            <div class="view-tabs">
+              <button class="tab active">三维视图</button
+              ><button class="tab" id="source-tab">URDF 源码</button>
+            </div>
+            <div class="view-actions">
+              <button class="button button-small" id="toggle-collision">
+                显示碰撞体</button
+              ><button
+                class="button button-small button-primary"
+                id="interference-toggle"
+                aria-pressed="true"
+              >
+                干涉停测：开</button
+              ><button
+                class="button button-small button-primary"
+                id="configure-all"
+                title="自动扫描可动关节安全范围和末端六维工作空间"
+              >
+                一键配置 URDF</button
+              ><button class="button button-small" id="scan-all">
+                扫描全部安全范围</button
+              ><button class="button button-small" id="scan-tcp">
+                扫描末端 XYZ + 姿态</button
+              ><button
+                class="button button-small hidden"
+                id="cancel-scan"
+                title="停止当前扫描并恢复扫描前姿态"
+              >
+                停止分析</button
+              ><button class="button button-small" id="frame-model">
+                适配视图</button
+              ><button class="icon-button" id="reset-view" title="重置视角">
+                ⟳
+              </button>
+            </div>
+          </div>
+          <div class="analysis-options">
+            <label for="tcp-link">分析末端</label
+            ><select
+              id="tcp-link"
+              class="number-field"
+              aria-label="分析末端"
+            ></select
+            ><label for="mesh-units">STL 单位</label
+            ><select id="mesh-units" class="number-field">
+              <option value="mm">mm</option>
+              <option value="m">m</option></select
+            ><span
+              id="analysis-progress"
+              role="status"
+              aria-live="polite"
+            ></span>
+          </div>
+          <div id="viewport" class="viewport">
+            <div id="drop-hint" class="drop-hint">
+              <div class="drop-icon">⇧</div>
+              <strong>打开或拖入 URDF 文件</strong
+              ><span>支持 URDF 与相对路径的 STL / DAE / OBJ 网格</span
+              ><button id="open-from-empty" class="button button-primary">
+                选择 URDF 文件
+              </button>
+            </div>
+            <div class="viewport-hud">
+              <span class="hud-chip"><i></i> WebGL 视图</span
+              ><span class="hud-help">左键旋转 · 右键平移 · 滚轮缩放</span>
+            </div>
+            <div class="axis-label">Z up</div>
+          </div>
+          <section id="source-panel" class="source-panel hidden">
+            <div class="source-head">
+              <span>URDF XML <small id="source-dirty"></small></span>
+              <div class="source-actions">
+                <button id="back-to-view" class="button button-small">
+                  返回三维视图</button
+                ><button
+                  id="apply-source"
+                  class="button button-small button-primary"
+                >
+                  应用并预览
+                </button>
+              </div>
+            </div>
+            <textarea
+              id="source-editor"
+              spellcheck="false"
+              aria-label="URDF XML 源码"
+            ></textarea>
+          </section>
+          <div class="viewport-footer">
+            <span id="status-message" role="status" aria-live="polite"
+              >准备就绪</span
+            ><span id="model-stats">— links · — joints</span
+            ><span id="drag-hint">左键拖动关节可直接配置</span>
+            <details id="error-drawer" class="error-drawer">
+              <summary>
+                <span id="error-drawer-label">错误日志</span>
+                <b id="error-count">0</b>
+              </summary>
+              <div class="error-log-body">
+                <p id="error-log-empty">暂无错误记录</p>
+                <ol id="error-log-list"></ol>
+              </div>
+            </details>
+          </div>
+          <div class="timeline-bar">
+            <div class="timeline-heading">
+              <span>配置时间线</span
+              ><span class="timeline-shortcuts"
+                >点击节点可恢复 · Ctrl+Z 撤销 · Ctrl+Y 重做</span
+              ><span class="timeline-copyright"
+                >T1 · © 2026 TechABJ · 理工阿白菌</span
+              >
+            </div>
+            <div
+              id="configuration-timeline"
+              class="configuration-timeline"
+              aria-label="配置历史时间线"
+            ></div>
+          </div>
+        </section>
+
+        <aside class="inspector">
+          <div class="side-heading">
+            <span>检查器</span><span class="tiny-label">INSPECTOR</span>
+          </div>
+          <div id="inspector-content" class="inspector-content">
+            <div class="inspector-empty">
+              <div class="inspector-mark">⌖</div>
+              <strong>选择一个关节</strong
+              ><span>在模型结构中选择关节，然后拖动滑块预览姿态。</span>
+            </div>
+          </div>
+          <div id="scan-results-wrap" class="scan-results-wrap hidden">
+            <div class="export-card-title">安全范围结果</div>
+            <button
+              id="apply-ranges"
+              class="button button-small full-width hidden"
+            >
+              应用候选关节范围
+            </button>
+            <pre id="scan-results" class="scan-results"></pre>
+          </div>
+          <div class="export-card">
+            <div class="export-card-title">导出与验证</div>
+            <div id="validation-summary" class="validation-summary">
+              <span class="check-icon">✓</span><span>等待导入模型</span>
+            </div>
+            <section
+              id="integration-card"
+              class="integration-card hidden"
+              aria-live="polite"
+            >
+              <div class="integration-title-row">
+                <div>
+                  <div class="export-card-title">自动配置结果确认</div>
+                  <p id="integration-status" class="integration-status">
+                    等待自动配置完成
+                  </p>
+                </div>
+                <span id="integration-badge" class="integration-badge"
+                  >待确认</span
+                >
+              </div>
+              <ul id="integration-receipt" class="integration-receipt"></ul>
+              <p id="integration-note" class="integration-note"></p>
+              <button
+                id="confirm-integration"
+                class="button button-primary full-width"
+              >
+                确认结果，继续选择方案
+              </button>
+              <div id="integration-options" class="integration-options hidden">
+                <div class="integration-section-title">选择后续技术方案</div>
+                <label class="field-label" for="integration-ros-target"
+                  >ROS 目标环境</label
+                >
+                <input
+                  id="integration-ros-target"
+                  class="number-field"
+                  type="text"
+                  placeholder="例如 ROS 2 Jazzy + Ubuntu 24.04；留空则要求生成提示词先核实"
+                />
+                <label class="field-label" for="integration-gazebo-target"
+                  >Gazebo 目标版本</label
+                >
+                <input
+                  id="integration-gazebo-target"
+                  class="number-field"
+                  type="text"
+                  placeholder="例如 Gazebo Harmonic；留空则要求先核实兼容性"
+                />
+                <label class="field-label" for="integration-vision-mode"
+                  >视觉方案</label
+                >
+                <select id="integration-vision-mode" class="number-field">
+                  <option value="mono">纯单目视觉（RGB）</option>
+                  <option value="stereo">双目视觉与深度</option>
+                  <option value="rgbd">RGB-D 深度相机</option>
+                  <option value="none">暂不配置相机</option>
+                </select>
+                <label class="check-field"
+                  ><input id="integration-sonar" type="checkbox" />超声波 /
+                  声呐测距</label
+                >
+                <label class="check-field"
+                  ><input id="integration-lidar" type="checkbox" />LiDAR /
+                  激光雷达</label
+                >
+                <label class="check-field"
+                  ><input
+                    id="integration-pytorch"
+                    type="checkbox"
+                    checked
+                  />生成 PyTorch 感知训练与推理计划</label
+                >
+                <label class="check-field"
+                  ><input
+                    id="integration-rl"
+                    type="checkbox"
+                  />包含强化学习环境与训练计划</label
+                >
+                <button
+                  id="generate-integration"
+                  class="button button-primary full-width"
+                >
+                  生成实施指南和提示词
+                </button>
+                <div id="integration-output" class="integration-output hidden">
+                  <p>
+                    指南已生成，可复制提示词交给编程助手，或下载 Markdown 文档。
+                  </p>
+                  <div class="integration-actions">
+                    <button id="copy-integration" class="button button-small">
+                      复制提示词
+                    </button>
+                    <button
+                      id="download-integration"
+                      class="button button-small"
+                    >
+                      下载实施指南
+                    </button>
+                  </div>
+                  <textarea
+                    id="integration-preview"
+                    readonly
+                    rows="10"
+                    aria-label="生成的 ROS、Gazebo、PyTorch 实施指南"
+                  ></textarea>
+                </div>
+              </div>
+            </section>
+            <button id="export-pose" class="button button-outline full-width">
+              导出当前姿态 JSON
+            </button>
+            <details class="mass-settings">
+              <summary>总质量分配（按封闭网格体积比例）</summary>
+              <label class="field-label" for="total-mass"
+                >总质量 · kg（留空不修改）</label
+              ><input
+                id="total-mass"
+                class="number-field"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="例如 12.5"
+              />
+              <div id="mass-link-list" class="mass-link-list">
+                <span>载入模型后显示可分配 Link</span>
+              </div>
+              <button
+                id="distribute-mass"
+                class="button button-small full-width"
+              >
+                按体积分配质量
+              </button>
+              <p id="mass-result" class="property-sub">
+                按选中 Link 的视觉网格体积占比分配；缺少视觉网格的 Link 不参与。
+              </p>
+            </details>
+            <button id="validate-model" class="text-button">
+              重新检查模型 <span>→</span>
+            </button>
+          </div>
+        </aside>
+      </main>
+      <input
+        id="file-picker"
+        type="file"
+        accept=".urdf,.xml,.stl,.dae,.obj,.urdfw"
+        multiple
+        hidden
+      />
+      <input id="project-picker" type="file" accept=".urdfw" hidden /><input
+        id="folder-picker"
+        type="file"
+        webkitdirectory
+        directory
+        multiple
+        hidden
+      />
+      <div id="toast" class="toast" role="status"></div>
+      <dialog id="info-dialog" class="info-dialog">
+        <div class="dialog-top">
+          <span id="info-kicker">TECHABJ / GUIDE</span
+          ><button id="close-info" class="icon-button" aria-label="关闭">
+            ×
+          </button>
+        </div>
+        <h2 id="info-title"></h2>
+        <div id="info-content" class="info-content"></div>
+        <div class="dialog-footer">© 2026 TechABJ · 理工阿白菌</div>
+      </dialog>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
