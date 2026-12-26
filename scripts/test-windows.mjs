@@ -181,6 +181,7 @@ async function exercise(busy) {
       assert.equal(model.links.length, 42);
       assert.equal(model.joints.length, 41);
       assert.equal(model.ros2.root, "base");
+      assert.equal(model.ros2.previewRoot, "workbench_root");
       assert.deepEqual(model.ros2.errors, []);
       assert.match(model.analysis.tcp, /Yaw:/);
       const workspace = model.analysis.workspace;
@@ -228,6 +229,14 @@ async function exercise(busy) {
       assert.match(
         strFromU8(pkg[prefix + "launch/display.launch.py"]),
         /robot_state_publisher/,
+      );
+      assert.match(
+        strFromU8(pkg[prefix + "launch/display.launch.py"]),
+        /kdl_root/,
+      );
+      assert.doesNotMatch(
+        strFromU8(pkg[prefix + "urdf/robot.urdf"]),
+        /workbench_root/,
       );
       await zip.saveAs(join(temp, "go2_description.zip"));
       await page.locator("#ros-close").click();

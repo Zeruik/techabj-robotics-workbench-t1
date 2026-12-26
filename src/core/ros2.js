@@ -95,9 +95,21 @@ export function inspectRos(doc, files, name) {
       errors.push(e.message);
     }
   }
+  const rootLink = children(doc.documentElement, "link").find(
+    (n) => n.getAttribute("name") === model.root,
+  );
+  let previewRoot = model.root;
+  if (first(rootLink, "inertial")) {
+    const names = new Set([...model.links, ...model.joints].map((n) => n.name));
+    previewRoot = "workbench_root";
+    let suffix = 1;
+    while (names.has(previewRoot) || names.has(previewRoot + "_mount"))
+      previewRoot = "workbench_root_" + suffix++;
+  }
   return {
     name,
     root: model.root,
+    previewRoot,
     errors: [...new Set(errors)],
     warnings: [...new Set(warnings)],
     tips: model.tips,
@@ -122,16 +134,19 @@ function assetNodes(doc) {
   return nodes;
 }
 
-function launchFile(name) {
+function launchFile(name, checks) {
+  const kdl = checks.previewRoot !== checks.root;
   return [
     '"""Local URDF preview. Does not launch drivers or hardware controllers."""',
     "import json",
+    ...(kdl ? ["import xml.etree.ElementTree as ET"] : []),
     "from pathlib import Path",
     "",
     "from ament_index_python.packages import get_package_share_directory",
     "from launch import LaunchDescription",
     "from launch.actions import DeclareLaunchArgument",
-    "from launch.conditions import IfCondition",
+    "from launch.conditions import IfCondition" +
+      (kdl ? ", UnlessCondition" : ""),
     "from launch.substitutions import LaunchConfiguration",
     "from launch_ros.actions import Node",
     "from launch_ros.parameter_descriptions import ParameterValue",
@@ -140,12 +155,42 @@ function launchFile(name) {
     "def generate_launch_description():",
     '    share = Path(get_package_share_directory("' + name + '"))',
     '    xml = (share / "urdf" / "robot.urdf").read_text(encoding="utf-8")',
+    ...(kdl
+      ? [
+          "    # KDL needs a massless root. The saved URDF and original inertia stay intact.",
+          "    model = ET.fromstring(xml)",
+          '    ET.SubElement(model, "link", name="' + checks.previewRoot + '")',
+          '    mount = ET.SubElement(model, "joint", name="' +
+            checks.previewRoot +
+            '_mount", type="fixed")',
+          '    ET.SubElement(mount, "parent", link="' +
+            checks.previewRoot +
+            '")',
+          '    ET.SubElement(mount, "child", link=' +
+            JSON.stringify(checks.root) +
+            ")",
+          '    preview_xml = ET.tostring(model, encoding="unicode")',
+        ]
+      : []),
     '    pose = json.loads((share / "config" / "pose.json").read_text(encoding="utf-8"))',
     '    zeros = {"zeros." + joint: float(value) for joint, value in pose.items()}',
     "    return LaunchDescription([",
     '        DeclareLaunchArgument("rviz", default_value="true", choices=["true", "false"]),',
     '        DeclareLaunchArgument("publish_joints", default_value="true", choices=["true", "false"]),',
+    ...(kdl
+      ? [
+          '        DeclareLaunchArgument("kdl_root", default_value="true", choices=["true", "false"]),',
+          '        Node(package="robot_state_publisher", executable="robot_state_publisher",',
+          '             condition=IfCondition(LaunchConfiguration("kdl_root")),',
+          '             parameters=[{"robot_description": ParameterValue(preview_xml, value_type=str)}], output="screen"),',
+        ]
+      : []),
     '        Node(package="robot_state_publisher", executable="robot_state_publisher",',
+    ...(kdl
+      ? [
+          '             condition=UnlessCondition(LaunchConfiguration("kdl_root")),',
+        ]
+      : []),
     '             parameters=[{"robot_description": ParameterValue(xml, value_type=str)}], output="screen"),',
     '        Node(package="joint_state_publisher", executable="joint_state_publisher",',
     "             parameters=[zeros] if zeros else [],",
@@ -288,7 +333,7 @@ export async function buildRosPackage({
       "",
     ].join("\n"),
   );
-  add("launch/display.launch.py", launchFile(name));
+  add("launch/display.launch.py", launchFile(name, checks));
   add(
     "rviz/model.rviz",
     [
@@ -349,6 +394,16 @@ export async function buildRosPackage({
       "",
       "预览发布器按 config/pose.json 恢复导出时的独立关节姿态。原始 URDF 不保存当前姿态。",
       "The preview publisher reads exported joint positions from config/pose.json. Mimic joints follow their source.",
+      ...(checks.previewRoot !== checks.root
+        ? [
+            "为兼容 KDL，启动时添加无质量固定父坐标系 " +
+              checks.previewRoot +
+              "。原始 URDF 与根惯量保留。需要严格沿用原树时加 kdl_root:=false。",
+            "The launcher adds fixed parent " +
+              checks.previewRoot +
+              " for KDL. Pass kdl_root:=false to publish the original tree.",
+          ]
+        : []),
       "无显示器时使用 rviz:=false。已有 /joint_states 发布器时加 publish_joints:=false，避免重复发布。",
       "Use rviz:=false for headless runs. Use publish_joints:=false with an existing joint state source.",
       "Check /robot_description, /joint_states, /tf and /tf_static as applicable. RViz fixed frame: " +

@@ -209,7 +209,10 @@ export function setupRosPanel({
       r.robot,
       r.links.length + " links",
       r.joints.length + " joints",
-      "TF · " + check.root,
+      "TF · " +
+        (check.previewRoot === check.root
+          ? check.root
+          : check.previewRoot + " → " + check.root),
       tr("碰撞对 ", "Collision pairs ") + s.collision.pairCount,
     ].join("   /   ");
     $("ros-state").textContent = check.errors.length

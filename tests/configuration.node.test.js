@@ -297,3 +297,32 @@ test("shared CAD frame survives reparenting, pivot rotation, visual copy and ine
     }),
   );
 });
+
+test("KDL preview avoids name collisions and keeps inertia in the source model", async () => {
+  const doc = parse(
+    '<robot name="arm"><link name="base"><inertial><mass value="2"/><inertia ixx="1" iyy="1" izz="1" ixy="0" ixz="0" iyz="0"/></inertial></link><link name="workbench_root"/><joint name="workbench_root_1_mount" type="fixed"><parent link="base"/><child link="workbench_root"/></joint></robot>',
+  );
+  const checks = inspectRos(doc, [], "arm_description");
+  assert.equal(checks.previewRoot, "workbench_root_2");
+  const pkg = unzipSync(
+    await buildRosPackage({
+      doc,
+      files: [],
+      name: "arm_description",
+      serialize: xml,
+    }),
+  );
+  assert.match(
+    strFromU8(pkg["arm_description/launch/display.launch.py"]),
+    /workbench_root_2/,
+  );
+  assert.doesNotMatch(
+    strFromU8(pkg["arm_description/urdf/robot.urdf"]),
+    /workbench_root_2/,
+  );
+  assert.match(
+    strFromU8(pkg["arm_description/urdf/robot.urdf"]),
+    /inertia ixx="1"/,
+  );
+  assert.equal(inspectRos(arm(), [], "arm_description").previewRoot, "base");
+});

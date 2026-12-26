@@ -12,6 +12,7 @@ import {
 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hostname } from "node:os";
+import { crc32, inflateSync } from "node:zlib";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const rootFiles = new Set([
@@ -124,6 +125,66 @@ const signatures = [
   ["credential in URL", /https?:\/\/[^\s/:]+:[^\s/@]+@/],
 ];
 
+// Accept raw Chromium screenshots only. Reject metadata (including compressed
+// text), malformed images and appended bytes. IDAT is a zlib pixel stream,
+// not text: a drive-letter pattern can occur in the compressed pixels.
+function verifyScreenshot(bytes) {
+  if (bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") return false;
+  let width = 0,
+    height = 0,
+    channels = 0;
+  const chunks = [];
+  for (let i = 8; i + 12 <= bytes.length;) {
+    const size = bytes.readUInt32BE(i);
+    const tag = bytes.toString("latin1", i + 4, i + 8);
+    const end = i + 8 + size;
+    if (
+      end + 4 > bytes.length ||
+      crc32(bytes.subarray(i + 4, end)) !== bytes.readUInt32BE(end)
+    )
+      return false;
+    if (tag === "IHDR" && i === 8 && size === 13) {
+      width = bytes.readUInt32BE(i + 8);
+      height = bytes.readUInt32BE(i + 12);
+      channels = bytes[i + 17] === 2 ? 3 : bytes[i + 17] === 6 ? 4 : 0;
+      if (
+        !width ||
+        !height ||
+        !channels ||
+        bytes[i + 16] !== 8 ||
+        bytes[i + 18] ||
+        bytes[i + 19] ||
+        bytes[i + 20] ||
+        width * height > 16000000
+      )
+        return false;
+    } else if (tag === "IDAT" && channels)
+      chunks.push(bytes.subarray(i + 8, end));
+    else if (
+      tag === "IEND" &&
+      !size &&
+      end + 4 === bytes.length &&
+      chunks.length
+    ) {
+      const input = Buffer.concat(chunks);
+      const expected = (width * channels + 1) * height;
+      try {
+        const { buffer, engine } = inflateSync(input, {
+          info: true,
+          maxOutputLength: expected,
+        });
+        return (
+          buffer.length === expected && engine.bytesWritten === input.length
+        );
+      } catch {
+        return false;
+      }
+    } else return false;
+    i = end + 4;
+  }
+  return false;
+}
+
 async function inspect(path) {
   const name = basename(path);
   const rel = portable(relative(root, path));
@@ -164,9 +225,14 @@ async function inspect(path) {
     return;
   }
   const bytes = await readFile(path);
-  const text = bytes.toString(
-    binaryExtensions.has(extname(name).toLowerCase()) ? "latin1" : "utf8",
-  );
+  const screenshot = extname(name).toLowerCase() === ".png";
+  if (screenshot && !verifyScreenshot(bytes))
+    problems.push(rel + ": invalid screenshot or unexpected PNG metadata");
+  const text = screenshot
+    ? rel
+    : bytes.toString(
+        binaryExtensions.has(extname(name).toLowerCase()) ? "latin1" : "utf8",
+      );
   for (const [category, pattern] of signatures) {
     if (pattern.test(text)) problems.push(`${rel}: ${category}`);
   }

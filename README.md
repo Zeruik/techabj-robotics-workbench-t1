@@ -40,7 +40,7 @@ ros2 launch go2_description display.launch.py
 
 ![ROS 2 导出面板和 AI 方案预览入口](docs/ros.png)
 
-没有图形桌面时，在最后一条命令末尾加 `rviz:=false`。已有独立的 `/joint_states` 来源时，加 `publish_joints:=false` 避免重复发布。检查 `/robot_description`、`/joint_states`、`/tf` 和 `/tf_static`。RViz 的固定坐标系取模型根 Link。具体用法可参阅 [robot_state_publisher](https://github.com/ros/robot_state_publisher/tree/jazzy) 与 [joint_state_publisher](https://github.com/ros/joint_state_publisher/tree/ros2/joint_state_publisher)。
+没有图形桌面时，在最后一条命令末尾加 `rviz:=false`。已有独立的 `/joint_states` 来源时，加 `publish_joints:=false` 避免重复发布。检查 `/robot_description`、`/joint_states`、`/tf` 和 `/tf_static`。RViz 的固定坐标系取模型根 Link。若根 Link 带惯量，启动时额外添加一个无质量固定父坐标系以兼容 [KDL](https://github.com/ros/kdl_parser/blob/jazzy/kdl_parser/src/kdl_parser.cpp)，原文件不变。需要原树时使用 `kdl_root:=false`。具体用法可参阅 [robot_state_publisher](https://github.com/ros/robot_state_publisher/tree/jazzy) 与 [joint_state_publisher](https://github.com/ros/joint_state_publisher/tree/ros2/joint_state_publisher)。
 
 | 导出内容 | 用途 |
 | --- | --- |
@@ -99,7 +99,7 @@ npm run test:win
 
 产物在 `.release/windows/`。验收从磁盘 ZIP 解压，在只保留系统路径的子进程中启动 EXE，核对服务与资源哈希，离线加载 Go2、扫描并导出，再检查关闭和端口占用。可在带默认浏览器的测试桌面上运行 `python scripts/test-desktop.py <解压后 EXE 路径>` 验证正常启动和退出。源码审计会另建允许发布的目录及清单，不包含本机运行记录。
 
-[GitHub Actions](https://github.com/Zeruik/techabj-robotics-workbench-t1/actions/workflows/ci.yml) 验证 Windows 成品和由其导出的 Go2 包。ROS 2 作业使用 [Jazzy ros-base 镜像](https://github.com/osrf/docker_images/tree/master/ros/jazzy/ubuntu/noble/ros-base)，运行 colcon 和无界面 launch，核对关节值、动态 TF、静态 TF 与模型描述。该测试不覆盖实机和图形桌面。
+[GitHub Actions](https://github.com/Zeruik/techabj-robotics-workbench-t1/actions/workflows/ci.yml) 验证 Windows 成品和由其导出的 Go2 包。ROS 2 作业使用 [Jazzy ros-base 镜像](https://github.com/osrf/docker_images/tree/master/ros/jazzy/ubuntu/noble/ros-base)，运行 colcon、无界面 launch 和虚拟桌面 RViz，核对关节值、动态 TF、静态 TF 与模型描述，并保存可视化截图。该测试不覆盖实机。
 
 ## 开源与许可
 
