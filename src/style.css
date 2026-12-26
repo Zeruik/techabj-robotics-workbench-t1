@@ -463,6 +463,20 @@ button {
   overflow: auto;
   padding: 14px 2px;
 }
+.model-overview {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--soft);
+}
+.model-overview div:first-child {
+  color: var(--green);
+  font-weight: 600;
+}
+.model-overview button {
+  margin-top: 3px;
+}
 .inspector-empty {
   height: 100%;
   min-height: 180px;
@@ -1944,4 +1958,175 @@ body.light-mode .integration-output textarea {
   background: #f7fafc;
   color: #243c4a;
   border-color: #c4d2da;
+}
+/* ROS 2 package and local model-assistant review */
+.topbar,
+.topbar-actions,
+.view-actions,
+.analysis-options {
+  flex-wrap: wrap;
+}
+.topbar {
+  height: auto;
+  min-height: 60px;
+  row-gap: 7px;
+  padding-block: 8px;
+}
+.topbar-center {
+  min-width: 0;
+}
+#model-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+#ros-open {
+  color: var(--green);
+  border-color: #59819a;
+  white-space: nowrap;
+}
+.ros-dialog {
+  width: min(800px, calc(100vw - 22px));
+  max-height: 92dvh;
+  padding: clamp(14px, 2vw, 26px);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ros-dialog h2 {
+  margin-bottom: 6px;
+}
+.ros-dialog h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: inherit;
+  letter-spacing: 0.04em;
+}
+.ros-dialog p,
+.ros-dialog ul {
+  font-size: 12px;
+  color: var(--soft);
+  margin: 8px 0;
+}
+#ros-summary {
+  font: 12px/1.6 var(--mono);
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
+.ros-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  margin: 16px 0 12px;
+}
+.ros-grid section,
+#agent-panel {
+  padding: 15px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  min-width: 0;
+}
+.ros-grid label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 5px 0;
+  font-size: 12px;
+}
+.ros-grid input[type="checkbox"] {
+  accent-color: var(--green);
+}
+.ros-dialog .number-field {
+  font: 12px/1.5 var(--mono);
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+}
+.ros-limits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 10px;
+  margin-bottom: 10px;
+}
+.ros-limits label {
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  color: var(--soft);
+}
+#ros-bounds {
+  max-height: 190px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#ros-bounds input:disabled {
+  opacity: 0.6;
+}
+#ros-issues {
+  max-height: 122px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding-left: 0;
+  list-style: none;
+}
+#ros-state {
+  color: var(--green);
+}
+#ros-state.blocked,
+#ros-result[data-error] {
+  color: var(--orange);
+}
+body.light-mode #ros-state.blocked,
+body.light-mode #ros-result[data-error] {
+  color: #9c4410;
+}
+.ros-dialog .button {
+  white-space: normal;
+  min-height: 34px;
+}
+.ros-dialog .button:disabled {
+  opacity: 0.48;
+}
+.ros-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.ros-actions .button {
+  flex: 1 1 auto;
+}
+#agent-panel summary {
+  cursor: pointer;
+  color: var(--green);
+}
+#agent-plan {
+  display: block;
+  margin: 12px 0;
+  resize: vertical;
+  height: auto;
+}
+#ros-result {
+  font: 12px/1.7 var(--mono);
+  white-space: pre-wrap;
+  max-height: 175px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+#ros-apply {
+  min-height: 40px;
+}
+@media (max-width: 1350px) {
+  .topbar {
+    gap: 7px 12px;
+  }
+  .topbar-actions {
+    gap: 6px;
+  }
+  .topbar-actions .button {
+    font-size: 11px;
+    padding: 6px 8px;
+  }
 }

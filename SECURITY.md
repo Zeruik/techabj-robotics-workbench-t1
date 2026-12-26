@@ -4,7 +4,11 @@
 
 The web application runs on the loopback interface and handles imported robot files in the browser. It does not upload model files. Mesh URLs are resolved from the selected files; absolute paths, URI schemes, parent-directory traversal and ambiguous basenames are rejected. Do not expose the local server to a network interface unless you add and review suitable access controls.
 
-The launcher validates its local state record, URL and process identity before checking or stopping the server. Runtime state, logs, test reports and staging output are excluded from the public release candidate.
+The Python development launcher validates its local state record, URL and process identity before checking or stopping the server. Runtime state, logs, test reports and staging output are excluded from the public release candidate.
+
+The portable EXE embeds a static website and listens on IPv4 loopback. Its HTTP service supports GET and HEAD only. Closing its control window ends the service. It installs no background service or scheduled task. Windows builds are unsigned. Check the release source and published SHA-256 before running.
+
+The page-local agent API can read model metadata, preview configuration plans, run discrete scans and export packages. Use trusted browser agents and extensions only. A browser controller can also click the visible confirmation button. The application never sends a prompt to a model provider. Review manually shared prompts, model names, dimensions, mesh metadata and exported archives before distribution. A saved .urdfw project can contain additional resources selected with the folder. The ROS 2 export copies referenced resources only. Neither format is a data anonymizer.
 
 ## Reporting a vulnerability
 

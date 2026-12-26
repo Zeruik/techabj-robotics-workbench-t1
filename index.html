@@ -91,7 +91,8 @@
         </p>
         <ol>
           <li>关闭这个页面，回到项目文件夹。</li>
-          <li>首次运行请先按 README 安装 Node.js 22+ 与项目依赖。</li>
+          <li>免安装版请解压并双击 TECHABJ-T1.exe。以下步骤仅适用于源码版。</li>
+          <li>源码版首次运行请先按 README 安装 Node.js 22.12+ 与项目依赖。</li>
           <li>
             双击 <code>启动.bat</code>；启动器会检查服务并打开正确的本地地址。
           </li>
@@ -160,6 +161,8 @@
             打开工程</button
           ><button class="button button-quiet" id="save-project">
             保存工程</button
+          ><button class="button button-outline" id="ros-open" disabled>
+            ROS 2 / AI</button
           ><button class="button button-primary" id="export-urdf">
             导出模型
           </button>
@@ -502,6 +505,145 @@
         hidden
       />
       <div id="toast" class="toast" role="status"></div>
+      <dialog
+        id="ros-dialog"
+        class="info-dialog ros-dialog"
+        aria-labelledby="ros-title"
+        data-no-translate
+      >
+        <div class="dialog-top">
+          <span>TECHABJ / T1 &nbsp; · &nbsp; ROS 2</span>
+          <button id="ros-close" class="icon-button" aria-label="Close / 关闭">
+            ×
+          </button>
+        </div>
+        <h2 id="ros-title" data-label="title"></h2>
+        <div id="ros-summary"></div>
+        <div class="ros-grid">
+          <section>
+            <h3 data-label="prepare"></h3>
+            <label
+              ><input type="checkbox" id="ros-axes" checked /><span
+                data-label="axes"
+              ></span
+            ></label>
+            <label
+              ><input type="checkbox" id="ros-collision" /><span
+                data-label="collision"
+              ></span
+            ></label>
+            <label
+              ><input type="checkbox" id="ros-inertia" /><span
+                data-label="inertia"
+              ></span
+            ></label>
+            <p data-label="defaults"></p>
+            <div class="ros-limits">
+              <label
+                >ω · rad/s<input
+                  id="ros-angular-velocity"
+                  class="number-field"
+                  min="0"
+                  type="number"
+                  step="any"
+              /></label>
+              <label
+                >τ · N·m<input
+                  id="ros-angular-effort"
+                  class="number-field"
+                  min="0"
+                  type="number"
+                  step="any"
+              /></label>
+              <label
+                >v · m/s<input
+                  id="ros-linear-velocity"
+                  class="number-field"
+                  min="0"
+                  type="number"
+                  step="any"
+              /></label>
+              <label
+                >F · N<input
+                  id="ros-linear-effort"
+                  class="number-field"
+                  min="0"
+                  type="number"
+                  step="any"
+              /></label>
+            </div>
+            <div id="ros-bounds"></div>
+            <div class="ros-actions">
+              <button
+                id="ros-recommend"
+                class="button button-primary"
+                data-label="recommend"
+              ></button>
+              <button
+                id="ros-preview"
+                class="button"
+                data-label="preview"
+              ></button>
+            </div>
+          </section>
+          <section>
+            <h3 data-label="export"></h3>
+            <label for="ros-package" data-label="package"></label>
+            <input
+              id="ros-package"
+              class="number-field"
+              spellcheck="false"
+              maxlength="63"
+            />
+            <p id="ros-state" role="status"></p>
+            <ul id="ros-issues"></ul>
+            <div class="ros-actions">
+              <button
+                id="ros-report"
+                class="button"
+                data-label="report"
+              ></button>
+              <button
+                id="ros-download"
+                class="button button-primary"
+                data-label="download"
+              ></button>
+            </div>
+            <p data-label="note"></p>
+          </section>
+        </div>
+        <details id="agent-panel">
+          <summary data-label="agent"></summary>
+          <p data-label="hint"></p>
+          <label
+            ><input id="ros-preserve" type="checkbox" />
+            <span data-label="preserve"></span
+          ></label>
+          <div class="ros-actions">
+            <button id="agent-copy" class="button" data-label="prompt"></button>
+            <button
+              id="agent-template"
+              class="button"
+              data-label="template"
+            ></button>
+          </div>
+          <textarea
+            id="agent-plan"
+            rows="8"
+            class="number-field"
+            aria-label="JSON"
+            spellcheck="false"
+          ></textarea>
+          <button id="agent-preview" class="button" data-label="check"></button>
+        </details>
+        <div id="ros-result" role="status"></div>
+        <button
+          id="ros-apply"
+          class="button button-primary full-width"
+          data-label="apply"
+          disabled
+        ></button>
+      </dialog>
       <dialog id="info-dialog" class="info-dialog">
         <div class="dialog-top">
           <span id="info-kicker">TECHABJ / GUIDE</span

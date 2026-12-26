@@ -1,0 +1,15 @@
+TECHABJ Robotics Workbench T1  |  Windows x64
+TechABJ  ·  理工阿白菌
+
+1. 将 ZIP 解压到普通文件夹，双击 TECHABJ-T1.exe。在浏览器里操作，使用期间保留控制窗口。
+2. 需要 Windows 10 / 11 x64 和支持 WebGL 2 的现代浏览器，推荐 Edge 或 Chrome。无需安装 Node.js、Python、ROS 或插件。无需管理员权限。
+3. 浏览器未弹出时，点击“打开工作台”或复制窗口中的本机地址到浏览器。默认端口 5181 被占用时会自动更换。
+4. 导入自己的模型可点“打开文件夹”，选择含一个 URDF 和相关网格的目录。模型只在本机处理。请用“保存工程”下载含模型资源的 .urdfw 文件。
+5. 点击“ROS 2”核对缺失项、下载模型报告或导出 ROS 2 描述包。描述包须在另行配置的 ROS 2 环境中构建。离散干涉扫描不能证明实机安全。请复核限位、质量和硬件参数。
+6. 先保存工程，再关闭控制窗口或点“停止并退出”。只关网页不会停止本机服务。程序未做代码签名，请从官方 Release 下载并核对 SHA-256。
+
+Extract the ZIP and double-click TECHABJ-T1.exe. Keep the control window open. Use a WebGL 2 browser on 64-bit Windows 10/11. No runtime installation or admin rights needed.
+If necessary copy the loopback URL into Edge or Chrome. Click EN for English. Save a .urdfw project before closing the launcher. Closing just the browser tab leaves the service running.
+The ROS 2 ZIP is a description package for a separate ROS 2 system. Check physical parameters independently before hardware use. This executable is unsigned. Verify the checksum from the official release.
+
+https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/latest

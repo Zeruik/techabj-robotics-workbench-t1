@@ -62,6 +62,7 @@ const binaryExtensions = new Set([
   ".woff2",
 ]);
 const allowedExtensions = new Set([
+  ".go",
   ".js",
   ".mjs",
   ".cjs",

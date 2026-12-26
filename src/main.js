@@ -20,6 +20,13 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
+import { setupRosPanel } from "./ros-panel.js";
+import {
+  sampleBases,
+  scanCandidate,
+  preparePlan,
+} from "./core/configuration.js";
 import URDFLoader from "urdf-loader";
 import { PointerURDFDragControls } from "urdf-loader/src/URDFDragControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
@@ -39,6 +46,8 @@ import {
 import "./style.css";
 
 const $ = (id) => document.getElementById(id);
+let revision = "",
+  unitreeModel = false;
 let configurationState = "未配置",
   originalLinkNames = new Map(),
   linkOpacity = new Map(),
@@ -67,7 +76,30 @@ scene.background = new Color("#0a0e13");
 const camera = new PerspectiveCamera(42, 1, 0.01, 1000);
 camera.position.set(2.6, -3.2, 2.35);
 camera.up.set(0, 0, 1);
-const renderer = new WebGLRenderer({ antialias: true, alpha: false });
+function createRenderer() {
+  try {
+    return new WebGLRenderer({ antialias: true, alpha: false });
+  } catch (error) {
+    const warning = document.createElement("main");
+    warning.className = "file-warning-card";
+    warning.setAttribute("role", "alert");
+    const title = document.createElement("h1");
+    title.textContent = "TECHABJ T1 · WebGL 2";
+    warning.append(title);
+    for (const message of [
+      "此浏览器无法创建三维视图。请在新版 Edge 或 Chrome 中打开控制窗口显示的网址，检查图形加速设置和显卡驱动后重试。",
+      "This browser could not create a 3D view. Open the launcher URL in a current Edge or Chrome browser with WebGL 2 and check graphics acceleration.",
+      location.origin,
+    ]) {
+      const p = document.createElement("p");
+      p.textContent = message;
+      warning.append(p);
+    }
+    document.body.replaceChildren(warning);
+    throw error;
+  }
+}
+const renderer = createRenderer();
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = SRGBColorSpace;
 renderer.shadowMap.enabled = true;
@@ -103,7 +135,6 @@ let savedJointValues = {},
   interferenceEnabled = true,
   collisionStop = false,
   dragControls = null,
-  sweepTimer = null,
   scanBusy = false;
 let hiddenLinks = new Set(),
   history = [],
@@ -122,20 +153,31 @@ let language = localStorage.getItem("techabj-language") === "en" ? "en" : "zh",
   theme = localStorage.getItem("techabj-theme") === "light" ? "light" : "dark",
   currentInfoKind = null;
 
+let framePending = false;
+function requestRender() {
+  if (framePending) return;
+  framePending = true;
+  requestAnimationFrame(() => {
+    framePending = false;
+    if (loading || scanBusy || document.hidden) return;
+    controls.update();
+    renderer.render(scene, camera);
+  });
+}
+controls.addEventListener("change", requestRender);
+document.addEventListener("visibilitychange", requestRender);
+renderer.domElement.addEventListener("webglcontextrestored", requestRender);
 function resize() {
   const r = viewport.getBoundingClientRect();
   if (!r.width || !r.height) return;
   camera.aspect = r.width / r.height;
   camera.updateProjectionMatrix();
   renderer.setSize(r.width, r.height, false);
+  requestRender();
 }
 // Defer canvas buffer changes until layout notifications have finished.
 new ResizeObserver(() => requestAnimationFrame(resize)).observe(viewport);
 resize();
-renderer.setAnimationLoop(() => {
-  controls.update();
-  renderer.render(scene, camera);
-});
 dragControls = new PointerURDFDragControls(scene, camera, renderer.domElement);
 dragControls.onHover = () => {
   renderer.domElement.style.cursor = "grab";
@@ -171,7 +213,9 @@ function setStatus(message) {
       : /干涉|碰撞/.test(message)
         ? "ALERT"
         : /扫描|正在/.test(message)
-          ? "BUSY"
+          ? /完成|已停止/.test(message)
+            ? "READY"
+            : "BUSY"
           : "READY";
   if (
     /导入失败|错误|干涉停测|碰撞.*(回退|终止|失败)|自动配置失败|异常/.test(
@@ -208,9 +252,6 @@ function split3(value, fallback = [0, 0, 0]) {
     .map(Number);
   return nums.length === 3 && nums.every(Number.isFinite) ? nums : fallback;
 }
-function findMeshFile(uri) {
-  return resolveAsset(uri, meshFiles).url;
-}
 function validateXml(doc) {
   return validateUrdf(doc);
 }
@@ -229,6 +270,24 @@ function updateValidation() {
 }
 function configureMeshPaths(loader, files) {
   loader.manager.setURLModifier((url) => resolveAsset(url, files).url);
+  loader.loadMeshCb = (path, manager, material, done) => {
+    if (/\.obj$/i.test(path)) {
+      new OBJLoader(manager).load(
+        path,
+        (obj) => {
+          if (material)
+            obj.traverse((n) => {
+              if (n.isMesh) n.material = material;
+            });
+          done(obj);
+        },
+        undefined,
+        (err) => done(null, err),
+      );
+    } else if (/\.(dae|stl)$/i.test(path))
+      loader.defaultMeshLoader(path, manager, material, done);
+    else throw Error("Unsupported mesh: " + path.split("/").at(-1));
+  };
   loader.parseCollision = true;
 }
 async function loadRobot(
@@ -253,6 +312,8 @@ async function loadRobot(
     const validation = validateXml(doc);
     if (validation.errors.length)
       throw new Error(validation.errors.join(" · "));
+    for (const n of doc.querySelectorAll("mesh[filename], texture[filename]"))
+      resolveAsset(n.getAttribute("filename"), files);
     const manager = new LoadingManager(),
       failures = [];
     let timeout;
@@ -269,7 +330,10 @@ async function loadRobot(
     configureMeshPaths(loader, files);
     manager.itemStart("model-sentinel");
     try {
-      candidate = loader.parse(text);
+      const renderDoc = doc.cloneNode(true);
+      for (const n of renderDoc.querySelectorAll("axis[xyz]"))
+        n.setAttribute("xyz", n.getAttribute("xyz").trim());
+      candidate = loader.parse(renderDoc);
       manager.itemEnd("model-sentinel");
       await ready;
     } finally {
@@ -287,7 +351,21 @@ async function loadRobot(
           URL.revokeObjectURL(asset.url);
       return false;
     }
+    for (const j of Object.values(candidate.joints)) {
+      if (
+        j.mimicJoint ||
+        !["revolute", "prismatic", "continuous"].includes(j.jointType)
+      )
+        continue;
+      const { lower, upper } = j.limit;
+      j.setJointValue(
+        j.jointType === "continuous" || (lower <= 0 && upper >= 0)
+          ? 0
+          : (lower + upper) / 2,
+      );
+    }
     const candidateEngine = createCollisionEngine(candidate, doc);
+    candidateEngine.getDiagnostics();
     detachGizmo();
     collisionEngine?.dispose();
     if (robot) {
@@ -300,6 +378,15 @@ async function loadRobot(
         asset.url.startsWith("blob:")
       )
         URL.revokeObjectURL(asset.url);
+    revision = crypto.randomUUID();
+    unitreeModel =
+      options.snapshot?.unitree === true ||
+      !!options.unitree ||
+      !!(
+        options.keepHistory &&
+        unitreeModel &&
+        options.snapshot?.unitree === undefined
+      );
     robot = candidate;
     robotDoc = doc;
     robotXml = new XMLSerializer().serializeToString(doc);
@@ -339,7 +426,7 @@ async function loadRobot(
     syncVisibility();
     buildTree();
     populateMassTargets();
-    populateTcpTargets();
+    populateTcpTargets(!!options.keepHistory);
     updateValidation();
     frameModel();
     $("drop-hint").classList.add("hidden");
@@ -375,20 +462,34 @@ async function loadRobot(
     if (generation === loadGeneration) {
       loading = false;
       setScanBusy(false);
-      if (robot === candidate && autoConfigure)
+      if (candidate && robot === candidate && autoConfigure)
         queueMicrotask(() => autoConfigureRobot());
     }
   }
 }
 function frameModel() {
+  requestRender();
   if (!robot) return;
-  const bounds = new Box3().setFromObject(robot);
+  const bounds = new Box3();
+  robot.updateMatrixWorld(true);
+  robot.traverse((node) => {
+    if (!node.isMesh || !node.geometry?.attributes?.position) return;
+    if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+    bounds.union(
+      node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld),
+    );
+  });
   if (bounds.isEmpty()) return;
   const center = bounds.getCenter(new Vector3()),
     size = bounds.getSize(new Vector3()),
-    span = Math.max(size.x, size.y, size.z, 0.5);
+    span = Math.max(size.x, size.y, size.z, 0.02);
   controls.target.copy(center);
-  const distance = span * 2.2;
+  grid.position.set(center.x, center.y, bounds.min.z - span * 0.005);
+  grid.scale.setScalar(span * 0.65);
+  axes.scale.setScalar(span * 0.72);
+  for (const marker of Object.values(jointAxes))
+    marker.scale.setScalar(span * 1.2);
+  const distance = span * Math.max(1.24, 1.12 / Math.max(0.1, camera.aspect));
   camera.position.set(
     center.x + distance * 0.9,
     center.y - distance * 1.1,
@@ -501,6 +602,27 @@ function populateMassTargets() {
   }
   if (!count) host.textContent = "没有检测到可用于体积估算的视觉网格";
 }
+function visualBounds(link) {
+  const box = new Box3();
+  link.updateWorldMatrix(true, true);
+  const inverse = link.matrixWorld.clone().invert();
+  for (const visual of link.children.filter((c) => c.isURDFVisual))
+    visual.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      box.union(
+        mesh.geometry.boundingBox
+          .clone()
+          .applyMatrix4(
+            new Matrix4().multiplyMatrices(inverse, mesh.matrixWorld),
+          ),
+      );
+    });
+  return {
+    size: box.getSize(new Vector3()).toArray(),
+    center: box.getCenter(new Vector3()).toArray(),
+  };
+}
 function distributeMassByVolume() {
   if (scanBusy || loading) return;
   const total = Number($("total-mass").value);
@@ -522,26 +644,11 @@ function distributeMassByVolume() {
       const node = [...robotDoc.documentElement.children].find(
         (n) => n.tagName === "link" && n.getAttribute("name") === name,
       );
-      const link = robot.links[name],
-        box = new Box3();
-      link.updateWorldMatrix(true, true);
-      const inverse = link.matrixWorld.clone().invert();
-      for (const visual of link.children.filter((c) => c.isURDFVisual))
-        visual.traverse((mesh) => {
-          if (!mesh.isMesh) return;
-          mesh.geometry.computeBoundingBox();
-          box.union(
-            mesh.geometry.boundingBox
-              .clone()
-              .applyMatrix4(
-                new Matrix4().multiplyMatrices(inverse, mesh.matrixWorld),
-              ),
-          );
-        });
-      setLinkMass(node, (total * cachedVisualVolumes.get(name)) / volume, {
-        size: box.getSize(new Vector3()).toArray(),
-        center: box.getCenter(new Vector3()).toArray(),
-      });
+      setLinkMass(
+        node,
+        (total * cachedVisualVolumes.get(name)) / volume,
+        visualBounds(robot.links[name]),
+      );
     }
     commitDocument("质量分配");
     $("mass-result").textContent =
@@ -572,6 +679,7 @@ function toggleLinkVisibility(name) {
   if (selectedLink === name) selectLink(name);
 }
 function syncVisibility() {
+  requestRender();
   for (const [name, link] of Object.entries(robot?.links || {})) {
     for (const child of link.children) {
       if (child.isURDFVisual)
@@ -626,13 +734,25 @@ function configSnapshot() {
     hidden: [...hiddenLinks],
     opacity: [...linkOpacity],
     originals: [...originalLinkNames],
+    unitree: unitreeModel,
     configuration: configurationState,
   };
 }
 function applySnapshotView(snapshot) {
-  for (const [name, value] of Object.entries(snapshot.angles || {}))
-    if (Array.isArray(value) && value.every(Number.isFinite))
-      robot.joints[name]?.setJointValue(...value);
+  for (const [name, value] of Object.entries(snapshot.angles || {})) {
+    const j = robot.joints[name];
+    if (
+      !j ||
+      j.mimicJoint ||
+      !Array.isArray(value) ||
+      !value.every(Number.isFinite)
+    )
+      continue;
+    const pose = [...value];
+    if (["prismatic", "revolute"].includes(j.jointType))
+      pose[0] = Math.max(j.limit.lower, Math.min(j.limit.upper, pose[0]));
+    j.setJointValue(...pose);
+  }
   hiddenLinks = new Set((snapshot.hidden || []).filter((n) => robot.links[n]));
   originalLinkNames = new Map(snapshot.originals || []);
   for (const [name, opacity] of snapshot.opacity || [])
@@ -643,6 +763,8 @@ function applySnapshotView(snapshot) {
   robot.updateMatrixWorld(true);
 }
 function commitDocument(label) {
+  requestRender();
+  revision = crypto.randomUUID();
   resetIntegrationFlow();
   robotXml = xmlText();
   $("source-editor").value = robotXml;
@@ -771,7 +893,7 @@ function redoConfig() {
   if (historyIndex < history.length - 1) restoreHistory(historyIndex + 1);
 }
 function jointDetails(name) {
-  const node = [...robotDoc.querySelectorAll("joint")].find(
+  const node = [...robotDoc.querySelectorAll(":scope > joint")].find(
     (j) => j.getAttribute("name") === name,
   );
   const live = robot?.joints?.[name];
@@ -791,9 +913,17 @@ function jointDetails(name) {
     lower = -Math.PI;
     upper = Math.PI;
   }
+  const scannable =
+    !node.querySelector("mimic") &&
+    (continuous ||
+      (["prismatic", "revolute"].includes(type) &&
+        limit?.hasAttribute("lower") &&
+        limit.hasAttribute("upper") &&
+        lower < upper));
   return {
     node,
     live,
+    scannable,
     type,
     lower,
     upper,
@@ -814,9 +944,15 @@ function showJointInspector(name) {
     effort = d.limit?.getAttribute("effort") ?? "";
   host.innerHTML = `<div class="field-label">关节属性</div><div class="property-card"><div class="property-title">${escapeHtml(name)}</div><div class="property-sub">${escapeHtml(d.type)} · ${escapeHtml(d.parent || "?")} → ${escapeHtml(d.child || "?")}</div><div class="joint-value"><span id="joint-number">${initial.toFixed(3)}</span><small>${d.type === "prismatic" ? "m" : "rad"}</small></div><input id="joint-range" class="range" type="range" min="${d.lower}" max="${d.upper}" step="0.001" value="${initial}" ${d.type === "fixed" ? "disabled" : ""}><div class="range-ends"><span>${d.lower.toFixed(2)}</span><span>${d.upper.toFixed(2)}</span></div><button id="joint-sweep" class="button button-small full-width sweep-button">扫描活动角度</button><pre id="joint-scan-result" class="joint-scan-result hidden"></pre></div><div class="field-label">旋转轴 · XYZ</div><div class="property-card"><div class="axis-inputs"><label>X<input id="axis-x" class="number-field" type="number" step="0.01" value="${d.axis[0]}"></label><label>Y<input id="axis-y" class="number-field" type="number" step="0.01" value="${d.axis[1]}"></label><label>Z<input id="axis-z" class="number-field" type="number" step="0.01" value="${d.axis[2]}"></label></div><div class="axis-presets"><button class="button button-small axis-preset" data-axis="1,0,0">X</button><button class="button button-small axis-preset" data-axis="0,1,0">Y</button><button class="button button-small axis-preset" data-axis="0,0,1">Z</button><button id="axis-apply" class="button button-small">应用轴向</button></div><div class="property-sub">单个 URDF revolute joint 有一个轴。多轴动作通过关节链组合。</div></div><div class="field-label">关节限制 · 可选</div><div class="property-card"><label class="check-field"><input type="checkbox" data-limit="velocity" ${speed !== "" ? "checked" : ""}><span>速度上限 · ${d.type === "prismatic" ? "m/s" : "rad/s"}</span></label><input class="number-field limit-input" data-limit-input="velocity" type="number" min="0" step="0.01" placeholder="留空沿用默认" value="${escapeHtml(speed)}" ${speed === "" ? "disabled" : ""}><label class="check-field"><input type="checkbox" data-limit="effort" ${effort !== "" ? "checked" : ""}><span>最大扭矩 / 推力 · N·m 或 N</span></label><input class="number-field limit-input" data-limit-input="effort" type="number" min="0" step="0.1" placeholder="留空沿用默认" value="${escapeHtml(effort)}" ${effort === "" ? "disabled" : ""}><div class="property-sub">勾选并填值后写入 URDF；留空则不写该限制。</div></div><div class="field-label">连接 Link</div><div class="property-card"><div class="property-title">${escapeHtml(d.parent || "?")} → ${escapeHtml(d.child || "?")}</div><div class="property-sub">父节点 · 子节点</div></div>`;
   const range = $("joint-range");
-  if (range)
-    range.disabled =
-      scanBusy || d.type === "fixed" || Boolean(d.node.querySelector("mimic"));
+  if (range) range.disabled = scanBusy || !d.scannable;
+  $("joint-sweep").disabled = scanBusy || !d.scannable;
+  if (!d.scannable) {
+    $("joint-scan-result").classList.remove("hidden");
+    $("joint-scan-result").textContent = tr(
+      "仅独立、有限位的活动关节或连续关节可扫描。缺少位置限位时，请在 ROS 2 / AI 中设置。",
+      "Only independent joints with a movable range or continuous joints can be scanned. Set missing bounds in ROS 2 / AI.",
+    );
+  }
   range?.addEventListener("input", () =>
     setJointAngle(name, Number(range.value)),
   );
@@ -851,6 +987,7 @@ function showJointInspector(name) {
   });
 }
 function selectJoint(name) {
+  requestRender();
   if (!name) return;
   selectedLink = null;
   selectedJoint = name;
@@ -870,6 +1007,7 @@ function selectJoint(name) {
   if (scanBusy) setScanBusy(true);
 }
 function selectLink(name) {
+  requestRender();
   const link = robot?.links?.[name];
   if (!link) return;
   detachGizmo();
@@ -1010,6 +1148,7 @@ function renameLink(current, next) {
     delete robot.frames[current];
     robot.frames[next] = link;
   }
+  if (manualTarget === current) manualTarget = next;
   if (hiddenLinks.delete(current)) hiddenLinks.add(next);
   if (linkOpacity.has(current)) {
     linkOpacity.set(next, linkOpacity.get(current));
@@ -1025,6 +1164,7 @@ function renameLink(current, next) {
   selectLink(next);
 }
 function applyLinkOpacity(name, opacity, record = true) {
+  requestRender();
   if ((scanBusy || loading) && record) return;
   const link = robot?.links?.[name];
   if (!link) return;
@@ -1052,6 +1192,7 @@ function applyLinkOpacity(name, opacity, record = true) {
     });
 }
 function resetLinkOpacity(name, record = true) {
+  requestRender();
   if ((scanBusy || loading) && record) return;
   const link = robot?.links?.[name];
   if (!link) return;
@@ -1091,6 +1232,7 @@ renderer.domElement.addEventListener(
   true,
 );
 function syncJointInspector(name, value) {
+  requestRender();
   if (selectedJoint !== name) return;
   const range = $("joint-range"),
     number = $("joint-number");
@@ -1103,7 +1245,8 @@ function setJointAngle(name, value) {
   const joint = robot.joints[name],
     previous = joint.angle;
   const details = jointDetails(name);
-  if (details && details.type !== "continuous")
+  if (!details?.scannable) return;
+  if (details.type !== "continuous")
     value = Math.max(details.lower, Math.min(details.upper, value));
   const step = joint.jointType === "prismatic" ? 0.002 : Math.PI / 180;
   const count = Math.max(1, Math.ceil(Math.abs(value - previous) / step));
@@ -1125,6 +1268,11 @@ function setJointAngle(name, value) {
     if (dragControls?.manipulating) dragControls.setGrabbed(false);
     toast("检测到干涉，已回退；可以向其他方向移动");
   } else if (Math.abs(previous - joint.angle) > 1e-5) {
+    analysisReports = { joints: "", tcp: "" };
+    rangeCandidates.clear();
+    $("apply-ranges").classList.add("hidden");
+    renderScanResults();
+    resetIntegrationFlow();
     setConfigState("已配置");
     recordHistory(`${name} ${joint.angle.toFixed(2)}`);
   }
@@ -1136,52 +1284,6 @@ function findSelfCollision() {
 }
 function hasCollisionGeometry() {
   return collisionEngine?.hasGeometry() || false;
-}
-function startAngleSweep(name, lower, upper) {
-  if (!interferenceEnabled) return toast("请先开启干涉停测");
-  if (!hasCollisionGeometry()) return toast("模型没有可用的 collision 几何");
-  collisionStop = false;
-  historySuppressed = true;
-  const button = $("joint-sweep");
-  if (button) {
-    button.textContent = "停止扫描";
-    button.classList.add("button-primary");
-  }
-  const joint = robot.joints[name],
-    start = joint.angle,
-    steps = 180,
-    delta = (upper - lower) / steps;
-  let value = lower;
-  setStatus(`正在扫描 ${name}：${lower.toFixed(2)} → ${upper.toFixed(2)} rad`);
-  sweepTimer = setInterval(() => {
-    if (collisionStop) {
-      stopAngleSweep("干涉停测已触发");
-      return;
-    }
-    if (value > upper + 1e-9) {
-      setJointAngle(name, start);
-      stopAngleSweep("角度扫描完成，未发现干涉");
-      return;
-    }
-    setJointAngle(name, value);
-    value += delta;
-  }, 20);
-}
-function stopAngleSweep(message) {
-  if (sweepTimer) {
-    clearInterval(sweepTimer);
-    sweepTimer = null;
-  }
-  const button = $("joint-sweep");
-  if (button) {
-    button.textContent = "扫描活动角度";
-    button.classList.remove("button-primary");
-  }
-  if (historySuppressed) {
-    historySuppressed = false;
-    recordHistory(`角度扫描 ${selectedJoint || ""}`.trim());
-  }
-  if (message) setStatus(message);
 }
 function movableJoints() {
   return [...robotDoc.querySelectorAll(":scope > joint")]
@@ -1222,6 +1324,7 @@ function intervalSummary(values, lower, upper, tolerance) {
     .join("；");
 }
 function setScanBusy(value) {
+  requestRender();
   scanBusy = value;
   const busy = value || loading;
   document
@@ -1230,6 +1333,8 @@ function setScanBusy(value) {
     )
     .forEach((el) => (el.disabled = busy));
   for (const id of [
+    "ros-open",
+    "interference-toggle",
     "scan-all",
     "scan-tcp",
     "configure-all",
@@ -1249,13 +1354,15 @@ function setScanBusy(value) {
     "apply-ranges",
   ])
     if ($(id)) $(id).disabled = busy;
+  $("ros-open").disabled = busy || !robotDoc;
   $("cancel-scan").classList.toggle("hidden", !value);
   $("cancel-scan").disabled = false;
   dragControls.enabled = !busy && !gizmo?.object;
   if (gizmo) gizmo.enabled = !busy;
   if ($("joint-range") && selectedJoint)
-    $("joint-range").disabled =
-      busy || jointDetails(selectedJoint)?.type === "fixed";
+    $("joint-range").disabled = busy || !jointDetails(selectedJoint)?.scannable;
+  if ($("joint-sweep") && selectedJoint)
+    $("joint-sweep").disabled = busy || !jointDetails(selectedJoint)?.scannable;
   document.querySelectorAll("[data-limit]").forEach((check) => {
     const input = document.querySelector(
       `[data-limit-input="${check.dataset.limit}"]`,
@@ -1265,7 +1372,37 @@ function setScanBusy(value) {
   $("viewport").setAttribute("aria-busy", String(busy));
   updateHistoryButtons();
 }
+function showModelSummary() {
+  if (!robotDoc || selectedJoint || selectedLink) return;
+  const content = $("inspector-content");
+  const info = collisionEngine.getDiagnostics();
+  const tip = analysisReports.workspace?.selected;
+  const hint = document.createElement("div");
+  hint.className = "model-overview";
+  const row = document.createElement("div");
+  row.textContent = tip
+    ? tr("分析末端 · ", "Tool frame · ") + tip
+    : tr("点击零件或关节进行配置", "Pick a link or joint to configure");
+  const summary = document.createElement("div");
+  summary.textContent =
+    info.colliderCount +
+    tr(" 个碰撞体  /  ", " colliders  /  ") +
+    info.pairCount +
+    tr(" 对", " pairs");
+  const next = document.createElement("button");
+  next.type = "button";
+  next.className = "button button-small full-width";
+  next.textContent = tr(
+    "检查补全与 ROS 2 导出 →",
+    "Review & export to ROS 2 →",
+  );
+  next.addEventListener("click", () => $("ros-open").click());
+  hint.append(row, summary, next);
+  content.replaceChildren(hint);
+}
 function renderScanResults() {
+  showModelSummary();
+  $("apply-ranges").classList.toggle("hidden", !rangeCandidates.size);
   const parts = [];
   if (analysisReports.selected)
     parts.push(`选中关节安全范围\n${analysisReports.selected}`);
@@ -1281,7 +1418,7 @@ async function scanOneJointRange(name) {
   if (!interferenceEnabled) return toast("请先开启干涉停测");
   if (!hasCollisionGeometry()) return toast("模型没有可用的 collision 几何");
   const d = jointDetails(name);
-  if (!d || d.type === "fixed") return toast("请选择可动关节");
+  if (!d?.scannable) return toast("请选择可动关节");
   const scanId = ++analysisGeneration,
     scanRobot = robot,
     start = d.live.angle,
@@ -1298,7 +1435,8 @@ async function scanOneJointRange(name) {
   try {
     for (let i = 0; i <= steps; i++) {
       if (scanId !== analysisGeneration) return false;
-      const value = d.lower + ((d.upper - d.lower) * i) / steps;
+      const value =
+        i === steps ? d.upper : d.lower + ((d.upper - d.lower) * i) / steps;
       if (safeAngle(d.live, value)) safe.push(value);
       if (i % 6 === 0) {
         if (result)
@@ -1306,7 +1444,15 @@ async function scanOneJointRange(name) {
         await new Promise((resolve) => setTimeout(resolve, 0));
       }
     }
-    const summary = `${name}: ${intervalSummary(safe, d.lower, d.upper, (d.upper - d.lower) / steps)}\n采样 ${steps} 点；相对当前其余关节姿态估算。`;
+    if (scanId !== analysisGeneration) return false;
+    const summary =
+      (collisionEngine.getDiagnostics().pairCount
+        ? ""
+        : tr(
+            "无可比较的碰撞对，仅显示运动学区间。\n",
+            "No collision pairs. Kinematic interval only.\n",
+          )) +
+      `${name}: ${intervalSummary(safe, d.lower, d.upper, (d.upper - d.lower) / steps)}\n采样 ${steps + 1} 点；相对当前其余关节姿态估算。`;
     analysisReports.selected = summary;
     renderScanResults();
     if (result) result.textContent = summary;
@@ -1335,7 +1481,7 @@ async function scanAllJointRanges(generation = null, sampleSteps = 120) {
   if (!interferenceEnabled) return (toast("请先开启干涉停测"), false);
   if (!hasCollisionGeometry())
     return (toast("模型没有可用的 collision 几何"), false);
-  const joints = movableJoints();
+  const joints = movableJoints().filter((d) => d.scannable);
   if (!joints.length) return (toast("没有可扫描的可动关节"), false);
   const scanId = generation ?? ++analysisGeneration,
     scanRobot = robot,
@@ -1343,6 +1489,7 @@ async function scanAllJointRanges(generation = null, sampleSteps = 120) {
   activeScanId = scanId;
   setScanBusy(true);
   const results = [],
+    ranges = [],
     candidates = new Map(),
     steps = sampleSteps;
   try {
@@ -1354,7 +1501,8 @@ async function scanAllJointRanges(generation = null, sampleSteps = 120) {
       );
       for (let i = 0; i <= steps; i++) {
         if (scanId !== analysisGeneration) return false;
-        const value = d.lower + ((d.upper - d.lower) * i) / steps;
+        const value =
+          i === steps ? d.upper : d.lower + ((d.upper - d.lower) * i) / steps;
         if (safeAngle(d.live, value)) safe.push(value);
         if (i % 8 === 0) {
           $("analysis-progress").textContent =
@@ -1364,6 +1512,7 @@ async function scanAllJointRanges(generation = null, sampleSteps = 120) {
           await new Promise((r) => setTimeout(r, 0));
         }
       }
+      if (scanId !== analysisGeneration) return false;
       const groups = [];
       for (const value of safe) {
         const last = groups.at(-1);
@@ -1371,18 +1520,34 @@ async function scanAllJointRanges(generation = null, sampleSteps = 120) {
           groups.push([value]);
         else last.push(value);
       }
-      const original = restore.find((item) => item.joint === d.live)?.value;
-      const group = groups.find(
-        (values) =>
-          values[0] - 1e-8 <= original && values.at(-1) + 1e-8 >= original,
-      );
-      if (group && d.type !== "continuous")
+      const original = restore[ji].value;
+      const group =
+        safeAngle(d.live, original) &&
+        groups.find(
+          (values) =>
+            values[0] - 1e-8 <= original && values.at(-1) + 1e-8 >= original,
+        );
+      if (
+        group &&
+        group.length > 1 &&
+        d.type !== "continuous" &&
+        collisionEngine.getDiagnostics().pairCount > 0
+      )
         candidates.set(d.node.getAttribute("name"), {
           lower: Math.max(d.lower, group[0]),
           upper: Math.min(d.upper, group.at(-1)),
           current: original,
           step: (d.upper - d.lower) / steps,
         });
+      ranges.push({
+        name: d.node.getAttribute("name"),
+        unit: d.type === "prismatic" ? "m" : "rad",
+        current: original,
+        steps,
+        sampled: [d.lower, d.upper],
+        intervals: groups.map((g) => [g[0], g.at(-1)]),
+        applied: null,
+      });
       results.push(
         `${d.node.getAttribute("name")} (${d.type}): ${groups.length ? groups.map((g) => `${g[0].toFixed(3)}…${g.at(-1).toFixed(3)}`).join(" ; ") : "无安全采样点"}${group ? " · 包含载入姿态" : " · 未找到包含载入姿态的安全区"}`,
       );
@@ -1390,6 +1555,14 @@ async function scanAllJointRanges(generation = null, sampleSteps = 120) {
       robot.updateMatrixWorld(true);
     }
     rangeCandidates = candidates;
+    analysisReports.ranges = ranges;
+    if (!generation && !collisionEngine.getDiagnostics().pairCount)
+      results.push(
+        tr(
+          "无可比较的碰撞对。仅显示运动学区间。",
+          "No comparable collision pairs. Kinematic intervals only.",
+        ),
+      );
     analysisReports.joints = `${results.join("\n")}\n\n每关节 ${steps} 步；其他关节固定于当前姿态。仅“应用候选关节范围”写入每个包含起始姿态的连续安全区。`;
     renderScanResults();
     $("apply-ranges").classList.toggle("hidden", !candidates.size);
@@ -1402,6 +1575,8 @@ async function scanAllJointRanges(generation = null, sampleSteps = 120) {
       robot.updateMatrixWorld(true);
     }
     if (scanId !== analysisGeneration) {
+      rangeCandidates.clear();
+      renderScanResults();
       setStatus("扫描已手动停止，姿态已恢复");
       setConfigState("已配置");
     }
@@ -1423,19 +1598,44 @@ function halton(index, base) {
   }
   return r;
 }
+function proposedLimits(d) {
+  const candidate = rangeCandidates.get(d.node.getAttribute("name"));
+  if (!candidate || d.type === "continuous") return null;
+  return scanCandidate({
+    lower: {
+      value: candidate.lower,
+      blocked: candidate.lower > d.lower + 1e-10,
+    },
+    upper: {
+      value: candidate.upper,
+      blocked: candidate.upper < d.upper - 1e-10,
+    },
+    current: candidate.current,
+    step: candidate.step,
+  });
+}
 async function scanTcpWorkspace(generation = null, sampleCount = 1024) {
   if (scanBusy || loading) return false;
   if (!interferenceEnabled) return (toast("请先开启干涉停测"), false);
   if (!hasCollisionGeometry())
     return (toast("模型没有可用的 collision 几何"), false);
-  const joints = movableJoints();
+  const joints = movableJoints().filter((d) => d.scannable);
   if (!joints.length) return (toast("没有可扫描的可动关节"), false);
   const linkName = $("tcp-link").value,
     tool = robot.links[linkName];
   if (!tool) return (toast("请选择末端 Link"), false);
   const restore = joints.map((d) => ({ joint: d.live, value: d.live.angle })),
-    primes = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37],
-    vals = Array.from({ length: 6 }, () => []);
+    primes = sampleBases(joints.length),
+    limits = joints.map((d) => (generation && proposedLimits(d)) || d),
+    targets = [...new Set([linkName, ...motionTips()])].map((name) => ({
+      name,
+      link: robot.links[name],
+      spans: Array.from({ length: 6 }, () => [Infinity, -Infinity]),
+    })),
+    position = new Vector3(),
+    orientation = new Quaternion(),
+    angles = new Euler();
+
   const scanId = generation ?? ++analysisGeneration,
     scanRobot = robot;
   activeScanId = scanId;
@@ -1447,19 +1647,30 @@ async function scanTcpWorkspace(generation = null, sampleCount = 1024) {
       if (scanId !== analysisGeneration) return false;
       joints.forEach((d, j) =>
         d.live.setJointValue(
-          d.lower + halton(i, primes[j]) * (d.upper - d.lower),
+          limits[j].lower +
+            halton(i, primes[j]) * (limits[j].upper - limits[j].lower),
         ),
       );
       robot.updateMatrixWorld(true);
       if (findSelfCollision()) collisionCount++;
       else {
         safeCount++;
-        const p = tool.getWorldPosition(new Vector3()),
-          e = new Euler().setFromQuaternion(
-            tool.getWorldQuaternion(new Quaternion()),
-            "ZYX",
-          );
-        [p.x, p.y, p.z, e.x, e.y, e.z].forEach((v, k) => vals[k].push(v));
+        for (const { link, spans } of targets) {
+          link.getWorldPosition(position);
+          link.getWorldQuaternion(orientation);
+          angles.setFromQuaternion(orientation, "ZYX");
+          [
+            position.x,
+            position.y,
+            position.z,
+            angles.x,
+            angles.y,
+            angles.z,
+          ].forEach((v, k) => {
+            spans[k][0] = Math.min(spans[k][0], v);
+            spans[k][1] = Math.max(spans[k][1], v);
+          });
+        }
       }
       if (i % 16 === 0) {
         $("scan-tcp").textContent = `采样 ${i}/${sampleCount}`;
@@ -1468,17 +1679,50 @@ async function scanTcpWorkspace(generation = null, sampleCount = 1024) {
         await new Promise((r) => setTimeout(r, 0));
       }
     }
+    if (scanId !== analysisGeneration) return false;
     const names = ["X", "Y", "Z", "Roll", "Pitch", "Yaw"],
       units = ["m", "m", "m", "rad", "rad", "rad"];
+    analysisReports.workspace = {
+      selected: linkName,
+      sampleCount,
+      safeCount,
+      collisionCount,
+      comparisonPairs: collisionEngine.getDiagnostics().pairCount,
+      frame: "world",
+      positionUnit: "m",
+      orientationUnit: "rad",
+      order: "ZYX",
+      bounds: Object.fromEntries(
+        targets.map(({ name, spans }) => [
+          name,
+          safeCount
+            ? Object.fromEntries(names.map((k, i) => [k, spans[i]]))
+            : null,
+        ]),
+      ),
+    };
+    const vals = targets[0].spans;
     const summary = safeCount
       ? names
           .map(
             (n, i) =>
-              `${n}: ${Math.min(...vals[i]).toFixed(3)} … ${Math.max(...vals[i]).toFixed(3)} ${units[i]}`,
+              `${n}: ${vals[i][0].toFixed(3)} … ${vals[i][1].toFixed(3)} ${units[i]}`,
           )
           .join("\n")
       : "没有采到无干涉姿态";
     analysisReports.tcp = `末端 Link: ${linkName}\n无干涉采样: ${safeCount}/${sampleCount} · 干涉采样: ${collisionCount}/${sampleCount}\n${summary}\n\n低差异关节空间采样包络；不表示包络内每个目标都可达。`;
+    if (targets.length > 1)
+      analysisReports.tcp +=
+        "\n" +
+        tr("报告中的末端数量 ", "Targets in JSON report ") +
+        targets.length;
+    if (!analysisReports.workspace.comparisonPairs)
+      analysisReports.tcp +=
+        "\n" +
+        tr(
+          "无碰撞对，仅为运动学包络。",
+          "No collision pairs. Kinematic envelope only.",
+        );
     renderScanResults();
     setStatus("末端 XYZ + Roll/Pitch/Yaw 采样完成");
     return true;
@@ -1491,6 +1735,10 @@ async function scanTcpWorkspace(generation = null, sampleCount = 1024) {
       setStatus("扫描已手动停止，姿态已恢复");
       setConfigState("已配置");
     }
+    if (generation && scanId !== analysisGeneration) {
+      rangeCandidates.clear();
+      renderScanResults();
+    }
     $("scan-tcp").textContent = "扫描末端 XYZ + 姿态";
     $("analysis-progress").textContent = "";
     if (activeScanId === scanId) {
@@ -1502,11 +1750,38 @@ async function scanTcpWorkspace(generation = null, sampleCount = 1024) {
 async function autoConfigureRobot() {
   if (!robot || loading) return;
   if (scanBusy) return toast("分析正在运行；如需重启请先点停止分析");
+  if ($("source-editor").value !== robotXml)
+    return toast(tr("请先应用源码修改", "Apply source edits first"));
+  flushHistory();
   resetIntegrationFlow();
+  analysisReports = { joints: "", tcp: "" };
+  rangeCandidates.clear();
+  renderScanResults();
   setConfigState("自动配置中");
-  if (!hasCollisionGeometry()) {
-    setStatus("自动检测完成：模型没有 collision 几何，不能自动求安全范围");
+  const unscannable = movableJoints().filter((d) => !d.scannable);
+  if (
+    !interferenceEnabled ||
+    !hasCollisionGeometry() ||
+    !movableJoints().some((d) => d.scannable)
+  ) {
+    const reason = !interferenceEnabled
+      ? tr("请先开启干涉停测", "Enable collision stop first")
+      : !hasCollisionGeometry()
+        ? tr(
+            "缺碰撞几何，可在 ROS 2 / AI 中补齐",
+            "Missing collision geometry. Use ROS 2 / AI.",
+          )
+        : tr(
+            "没有可独立扫描的活动范围，请检查关节类型和限位",
+            "No independent ranges to scan. Check joint types and bounds.",
+          );
+    setStatus(tr("结构检查完成 · ", "Structure checked · ") + reason);
     setConfigState("已配置");
+    showIntegrationReceipt(
+      0,
+      Object.keys(robot.joints).length,
+      updateValidation(),
+    );
     return;
   }
   const id = ++analysisGeneration;
@@ -1516,24 +1791,19 @@ async function autoConfigureRobot() {
       return;
     setStatus("自动扫描已完成；正在估算选定末端的六维空间");
     if (!(await scanTcpWorkspace(id, 128)) || id !== analysisGeneration) return;
-    const snapshot = configSnapshot(),
-      applied = [];
-    for (const [name, candidate] of rangeCandidates) {
-      const node = [...robotDoc.querySelectorAll(":scope > joint")].find(
-          (j) => j.getAttribute("name") === name,
-        ),
-        d = jointDetails(name);
-      if (!node || !d || d.type === "continuous") continue;
-      const margin = candidate.step;
-      const lower = Math.min(
-          candidate.current,
-          Math.min(candidate.upper, candidate.lower + margin),
-        ),
-        upper = Math.max(
-          candidate.current,
-          Math.max(candidate.lower, candidate.upper - margin),
-        );
-      if (lower > upper) continue;
+    const applied = [];
+    for (const name of rangeCandidates.keys()) {
+      const d = jointDetails(name);
+      if (!d) continue;
+      const node = d.node;
+      const result = proposedLimits(d);
+      if (!result) continue;
+      const { lower, upper } = result;
+      if (
+        Math.abs(lower - d.lower) < 1e-10 &&
+        Math.abs(upper - d.upper) < 1e-10
+      )
+        continue;
       let limit = node.querySelector(":scope > limit");
       if (!limit) {
         limit = robotDoc.createElement("limit");
@@ -1545,18 +1815,38 @@ async function autoConfigureRobot() {
         d.live.limit.lower = lower;
         d.live.limit.upper = upper;
       }
+      analysisReports.ranges.find((r) => r.name === name).applied = [
+        lower,
+        upper,
+      ];
       applied.push(`${name} [${lower.toFixed(3)}, ${upper.toFixed(3)}]`);
     }
     const completedAnalysis = { ...analysisReports };
-    commitDocument("自动配置安全范围");
+    if (applied.length) commitDocument("自动配置安全范围");
+    rangeCandidates.clear();
     analysisReports = completedAnalysis;
     const skipped = Object.keys(robot.joints).length - applied.length;
-    analysisReports.joints += `\n\n已应用候选范围：${applied.length}；未自动改写：${skipped}。安全区按当前其余关节姿态采样，仅保证起始附近的候选范围。`;
+    analysisReports.joints += `\n\n已应用候选范围：${applied.length}；未自动改写：${skipped}。安全区按当前其余关节姿态采样，未覆盖所有姿态组合，请复核。`;
+    if (unscannable.length)
+      analysisReports.joints +=
+        "\n" +
+        tr("跳过缺失或锁定的限位：", "Skipped missing or locked bounds: ") +
+        unscannable.map((d) => d.node.getAttribute("name")).join(", ");
+    if (!collisionEngine.getDiagnostics().pairCount)
+      analysisReports.joints +=
+        "\n" +
+        tr(
+          "无可比较的碰撞对，未自动改写。",
+          "No comparable collision pairs. Limits unchanged.",
+        );
     renderScanResults();
+    if (selectedJoint) selectJoint(selectedJoint);
     setStatus(
       `自动扫描完成：应用 ${applied.length} 个候选关节范围；请复核 URDF`,
     );
-    setConfigState(applied.length ? "已自动配置" : "已配置");
+    setConfigState(
+      collisionEngine.getDiagnostics().pairCount ? "已自动配置" : "已配置",
+    );
     const finalValidation = updateValidation();
     showIntegrationReceipt(
       applied.length,
@@ -1612,6 +1902,15 @@ function openInfo(kind) {
         ? "<h3>ROS, simulation, and training handoff</h3><p>After Auto-configure URDF finishes, review the configuration receipt in the right panel and read every model warning. Confirm the result to choose monocular, stereo/depth, RGB-D, ultrasonic/sonar, or LiDAR plans. Enter target ROS and Gazebo versions or leave them blank so the generated prompt requests an official compatibility check. The guide can prepare ROS, Gazebo, PyTorch, and optional reinforcement-learning prompts, then download a Markdown implementation plan. It does not install packages, invent missing sensors or calibration, run Gazebo, or train a model.</p><h3>Small screens</h3><p>Below 850 px, the structure tree, viewport, and inspector stack vertically. Scroll the page to reach every control; scan, theme, and language actions remain available.</p>"
         : "<h3>ROS、仿真与训练交接</h3><p>一键配置 URDF 完成后，在右侧检查配置回执并阅读所有模型提示。确认结果后可选择单目、双目/深度、RGB-D、超声/声呐或 LiDAR 方案。填写 ROS 与 Gazebo 目标版本，或留空让生成的提示词先核对官方兼容性。指南可生成 ROS、Gazebo、PyTorch 和可选强化学习提示词，并下载 Markdown 实施计划。它不会安装软件包、臆造缺失的传感器/标定、启动 Gazebo 或训练模型。</p><h3>小屏幕操作</h3><p>视窗宽度小于 850 像素时，结构树、三维视图和检查器会纵向排列。上下滚动即可访问所有控件；扫描、主题和语言操作都会保留。</p>";
     $("info-content").append(guide);
+  }
+  if (isHelp) {
+    const section = document.createElement("section");
+    section.className = "help-callout";
+    section.innerHTML = tr(
+      "<h3>ROS 2 / AI</h3><p>点击顶部 ROS 2 / AI，检查根坐标系、碰撞对与缺失项。勾选需要的补全项目，按规格书输入速度与扭矩或推力，预览差异后应用并重扫。可用 Ctrl+Z 撤销。下载 ZIP 解压到 ROS 2 工作空间的 src 目录，按包内 README 构建并打开 RViz。只做模型预览。</p><p>展开 AI 助手，复制提示词或生成表单 JSON。修改后先检查并预览。版本不匹配请重新获取模型。复制到第三方前检查模型名、参数和报告。</p>",
+      "<h3>ROS 2 / AI</h3><p>Review the root frame, collision pairs and blockers. Choose repairs and supply rated limits, preview changes, then apply and rescan. Undo with Ctrl+Z. Extract the ZIP under src in a ROS 2 workspace and follow the package README for RViz preview.</p><p>Expand AI assistant to copy a prompt or create a JSON template. Check and preview edits. Refresh stale revisions. Review names, parameters and reports before sharing with a third party.</p>",
+    );
+    $("info-content").prepend(section);
   }
   $("info-dialog").showModal();
 }
@@ -1676,9 +1975,10 @@ function showIntegrationReceipt(appliedCount, skippedCount, validation) {
   const card = $("integration-card"),
     receipt = $("integration-receipt"),
     movable = movableJoints(),
-    workspaceCounts = analysisReports.tcp
-      .match(/无干涉采样:\s*(\d+)\/(\d+)/)
-      ?.slice(1);
+    workspace = analysisReports.workspace,
+    workspaceCounts = workspace?.comparisonPairs
+      ? [workspace.safeCount, workspace.sampleCount]
+      : null;
   integrationSummary = { appliedCount, skippedCount };
   receipt.replaceChildren();
   const rows = [
@@ -1711,7 +2011,7 @@ function showIntegrationReceipt(appliedCount, skippedCount, validation) {
     receipt.append(item);
   }
   $("integration-status").textContent = tr(
-    "自动配置已完成。请先查看左侧安全范围报告和下方模型提示，再确认进入 ROS / 仿真方案。",
+    "自动配置已完成。请先查看上方范围报告和模型提示，再确认进入 ROS / 仿真方案。",
     "Automatic configuration is complete. Review the safety report and model notes, then confirm to continue to ROS and simulation planning.",
   );
   $("integration-note").textContent = validation.errors.length
@@ -1783,6 +2083,7 @@ function makeIntegrationOptions() {
   };
 }
 function detachGizmo() {
+  requestRender();
   gizmo?.detach();
   gizmoProxy?.removeFromParent();
   gizmoJoint = null;
@@ -1791,6 +2092,7 @@ function detachGizmo() {
 function ensureGizmo() {
   if (gizmo) return;
   gizmo = new TransformControls(camera, renderer.domElement);
+  gizmo.addEventListener("change", requestRender);
   gizmo.setSpace("local");
   gizmo.setSize(0.85);
   scene.add(gizmo.getHelper());
@@ -1854,6 +2156,45 @@ function addOriginEditor(name) {
     .join(
       "",
     )}</select><button id="joint-connection-apply" class="button button-small full-width">${tr("应用连接", "Apply connection")}</button></div>`;
+  const limits = document.createElement("div");
+  limits.className = "ros-limits";
+  const bounds = {};
+  const applyConnection = card.querySelector("#joint-connection-apply");
+  const preserveLabel = document.createElement("label");
+  preserveLabel.className = "check-field";
+  const preserve = document.createElement("input");
+  preserve.type = "checkbox";
+  preserve.id = "connection-preserve";
+  preserve.checked =
+    robotDoc.documentElement.getAttribute("name") === "mesh_assembly";
+  preserveLabel.append(
+    preserve,
+    tr("保留零位装配位置", "Keep geometry at zero pose"),
+  );
+  const jointType = card.querySelector("#joint-type");
+  const changeType = () => {
+    limits.replaceChildren();
+    const type = jointType.value;
+    if (!["revolute", "prismatic"].includes(type)) return;
+    for (const key of ["lower", "upper"]) {
+      const field = document.createElement("input"),
+        label = document.createElement("label");
+      field.type = "number";
+      field.className = "number-field";
+      field.step = "any";
+      field.id = "connection-" + key;
+      field.value = d.type === type ? (d.limit?.getAttribute(key) ?? "") : "";
+      label.textContent =
+        (key === "lower" ? tr("下限", "Lower") : tr("上限", "Upper")) +
+        (type === "prismatic" ? " · m" : " · rad");
+      label.append(field);
+      limits.append(label);
+      bounds[key] = field;
+    }
+  };
+  changeType();
+  jointType.onchange = changeType;
+  applyConnection.before(limits, preserveLabel);
   $("inspector-content").append(card);
   $("origin-translate").onclick = () => attachGizmo(name, "translate");
   $("origin-rotate").onclick = () => attachGizmo(name, "rotate");
@@ -1869,32 +2210,57 @@ function addOriginEditor(name) {
   $("joint-connection-apply").onclick = async () => {
     if (scanBusy || loading) return;
     flushHistory();
-    const doc = robotDoc.cloneNode(true),
-      node = [...doc.querySelectorAll(":scope > joint")].find(
-        (j) => j.getAttribute("name") === name,
-      ),
-      type = $("joint-type").value;
-    node.setAttribute("type", type);
-    node.querySelector("parent").setAttribute("link", $("joint-parent").value);
-    if (
-      ["revolute", "prismatic"].includes(type) &&
-      !node.querySelector("limit")
-    ) {
-      const limit = doc.createElement("limit");
-      limit.setAttribute(
-        "lower",
-        type === "prismatic" ? "-.1" : String(-Math.PI),
-      );
-      limit.setAttribute(
-        "upper",
-        type === "prismatic" ? ".1" : String(Math.PI),
-      );
-      node.append(limit);
+    if ($("source-editor").value !== robotXml)
+      return toast(tr("请先应用源码修改", "Apply source changes first"));
+    const edit = {
+      name,
+      type: jointType.value,
+      parent: $("joint-parent").value,
+    };
+    const changingType = edit.type !== d.type;
+    if (["prismatic", "revolute"].includes(edit.type)) {
+      for (const key of ["lower", "upper"]) {
+        if (!Number.isFinite(bounds[key].valueAsNumber))
+          return toast(tr("请填写已知的上下限", "Provide known bounds first"));
+        edit[key] = bounds[key].valueAsNumber;
+      }
+    }
+    if (changingType && edit.type !== "fixed") {
+      const axis = ["x", "y", "z"].map((k) => $("axis-" + k).valueAsNumber);
+      if (Math.hypot(...axis) > 0) edit.axis = axis;
+    }
+    if (preserve.checked) {
+      for (const key of ["xyz", "rpy"]) {
+        const values = [
+          ...card.querySelectorAll('[data-origin="' + key + '"]'),
+        ].map((f) => f.valueAsNumber);
+        if (
+          values.some(
+            (v, i) => v !== Number((key === "xyz" ? xyz : rpy)[i].toFixed(4)),
+          )
+        )
+          edit[key] = values;
+      }
+    }
+    let doc;
+    try {
+      doc = preparePlan(
+        robotDoc,
+        {
+          version: 1,
+          revision,
+          preserveAssembly: preserve.checked,
+          joints: [edit],
+        },
+        revision,
+      ).doc;
+    } catch (error) {
+      return toast(error.message);
     }
     const snapshot = configSnapshot();
     snapshot.xml = new XMLSerializer().serializeToString(doc);
     snapshot.configuration = "已配置";
-    delete snapshot.angles[name];
+    if (changingType) delete snapshot.angles[name];
     if (
       await loadRobot(snapshot.xml, currentName, meshFiles, false, true, {
         snapshot,
@@ -1948,19 +2314,46 @@ function applyJointOrigin(name, xyz, rpy) {
     ].toFixed(4);
   });
 }
-function populateTcpTargets() {
+function motionTips() {
+  const incoming = new Map(),
+    parents = new Set();
+  for (const j of robotDoc.querySelectorAll(":scope > joint")) {
+    const parent = j.querySelector("parent").getAttribute("link");
+    parents.add(parent);
+    incoming.set(j.querySelector("child").getAttribute("link"), {
+      parent,
+      moving: ["continuous", "revolute", "prismatic"].includes(
+        j.getAttribute("type"),
+      ),
+    });
+  }
+  const tips = [];
+  for (const link of robotDoc.querySelectorAll(":scope > link")) {
+    const name = link.getAttribute("name");
+    if (parents.has(name) || !robot.links[name]) continue;
+    let cursor = name,
+      count = 0;
+    while (incoming.has(cursor)) {
+      const joint = incoming.get(cursor);
+      if (joint.moving) count++;
+      cursor = joint.parent;
+    }
+    if (count)
+      tips.push({ name, count, visual: !!link.querySelector("visual") });
+  }
+  return tips
+    .sort((a, b) => b.count - a.count || Number(b.visual) - Number(a.visual))
+    .map((t) => t.name);
+}
+let manualTarget = null;
+$("tcp-link").addEventListener("change", (e) => {
+  manualTarget = e.target.value;
+});
+function populateTcpTargets(preserve = true) {
   const select = $("tcp-link");
   if (!select || !robot) return;
-  const previous = select.value;
   select.replaceChildren();
-  const parents = new Set(
-    [...robotDoc.querySelectorAll(":scope > joint > parent")].map((p) =>
-      p.getAttribute("link"),
-    ),
-  );
-  const names = Object.keys(robot.links).sort(
-    (a, b) => Number(parents.has(a)) - Number(parents.has(b)),
-  );
+  const names = new Set([...motionTips(), ...Object.keys(robot.links)]);
   for (const name of names) {
     const option = document.createElement("option");
     option.value = name;
@@ -1968,7 +2361,8 @@ function populateTcpTargets() {
     option.dataset.noTranslate = "";
     select.append(option);
   }
-  if (robot.links[previous]) select.value = previous;
+  if (!preserve || !names.has(manualTarget)) manualTarget = null;
+  if (manualTarget) select.value = manualTarget;
 }
 async function saveProject() {
   if (!robot || scanBusy || loading) return;
@@ -1986,10 +2380,22 @@ async function saveProject() {
     button.disabled = false;
   }
 }
+async function readModelFile(read) {
+  loading = true;
+  setScanBusy(false);
+  try {
+    return await read();
+  } finally {
+    loading = false;
+    setScanBusy(false);
+  }
+}
 async function openProject(file) {
   if (scanBusy || loading) return;
   try {
-    const project = unpackProject(new Uint8Array(await file.arrayBuffer()));
+    const project = unpackProject(
+      new Uint8Array(await readModelFile(() => file.arrayBuffer())),
+    );
     await loadRobot(
       project.snapshot.xml,
       file.name,
@@ -2033,13 +2439,19 @@ function buildMeshAssembly(files) {
   return new XMLSerializer().serializeToString(doc);
 }
 async function importFiles(files) {
-  if (scanBusy || loading) return toast("安全扫描结束或停止后再载入模型");
+  if (scanBusy || loading || $("ros-dialog").open)
+    return toast("安全扫描结束或停止后再载入模型");
   const all = [...files];
   if (all.reduce((n, f) => n + f.size, 0) > 200 * 1024 * 1024)
     return toast("Import limit: 200 MB");
   if (all.length === 1 && /\.urdfw$/i.test(all[0].name))
     return openProject(all[0]);
-  const models = all.filter((f) => /\.(urdf|xml)$/i.test(f.name));
+  const urdfs = all.filter((f) => /\.urdf$/i.test(f.name));
+  const models = urdfs.length
+    ? urdfs
+    : all.filter(
+        (f) => /\.xml$/i.test(f.name) && !/^package\.xml$/i.test(f.name),
+      );
   if (models.length > 1)
     return toast(
       tr(
@@ -2050,15 +2462,22 @@ async function importFiles(files) {
   if (!models.length && !all.some((f) => /\.stl$/i.test(f.name)))
     return toast("请选择 URDF、STL 或 .urdfw 工程");
   const assets = all
-    .filter((f) => !models.includes(f))
+    .filter((f) => /\.(stl|dae|obj|png|jpe?g)$/i.test(f.name))
     .map((f) => ({
       file: f,
       relativePath: f.webkitRelativePath || f.name,
       url: URL.createObjectURL(f),
     }));
-  const xml = models.length
-    ? await models[0].text()
-    : buildMeshAssembly(assets);
+  let xml;
+  try {
+    xml = models.length
+      ? await readModelFile(() => models[0].text())
+      : buildMeshAssembly(assets);
+  } catch (error) {
+    for (const { url } of assets) URL.revokeObjectURL(url);
+    setStatus("导入失败：" + error.message);
+    return;
+  }
   const success = await loadRobot(
     xml,
     models[0]?.name || "STL assembly",
@@ -2078,11 +2497,14 @@ async function importFiles(files) {
 }
 
 async function loadGo2() {
+  if (scanBusy || loading) return;
   try {
     setStatus("正在加载 Unitree Go2 模型…");
-    const response = await fetch("/robots/unitree-go2/go2_description.urdf");
-    if (!response.ok) throw new Error(`URDF HTTP ${response.status}`);
-    const xml = await response.text();
+    const xml = await readModelFile(async () => {
+      const response = await fetch("/robots/unitree-go2/go2_description.urdf");
+      if (!response.ok) throw Error("URDF HTTP " + response.status);
+      return response.text();
+    });
     const meshNames = [
       "base.dae",
       "calf_mirror.dae",
@@ -2096,7 +2518,9 @@ async function loadGo2() {
       relativePath: `go2_description/dae/${name}`,
       url: `/robots/unitree-go2/dae/${name}`,
     }));
-    await loadRobot(xml, "Unitree Go2 · 官方描述", files);
+    await loadRobot(xml, "Unitree Go2 · 官方描述", files, true, false, {
+      unitree: true,
+    });
   } catch (error) {
     setStatus("Go2 模型加载失败");
     toast(`加载失败：${error.message}`);
@@ -2199,6 +2623,8 @@ $("scan-tcp").addEventListener("click", () => scanTcpWorkspace());
 $("configure-all").addEventListener("click", autoConfigureRobot);
 $("apply-ranges").addEventListener("click", () => {
   if (scanBusy || !rangeCandidates.size) return;
+  if ($("source-editor").value !== robotXml)
+    return toast(tr("请先应用源码修改", "Apply source edits first"));
   for (const [name, c] of rangeCandidates) {
     const d = jointDetails(name);
     if (!d || d.type === "continuous") continue;
@@ -2281,7 +2707,11 @@ $("cancel-scan").addEventListener("click", () => {
 });
 $("refresh-model").addEventListener(
   "click",
-  () => robotDoc && loadRobot($("source-editor").value, currentName, meshFiles),
+  () =>
+    robotDoc &&
+    loadRobot($("source-editor").value, currentName, meshFiles, true, false, {
+      unitree: unitreeModel,
+    }),
 );
 $("validate-model").addEventListener("click", () => {
   const r = updateValidation();
@@ -2289,6 +2719,7 @@ $("validate-model").addEventListener("click", () => {
 });
 window.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+  if ($("ros-dialog").open) return;
   const target = event.target;
   if (target?.matches('input,textarea,[contenteditable="true"]')) return;
   if (event.key.toLowerCase() === "z") {
@@ -2555,6 +2986,7 @@ function translateNode(node) {
 }
 function applyLocale() {
   document.documentElement.lang = language === "en" ? "en" : "zh-CN";
+  showModelSummary();
   translateNode(document.body);
   $("language-toggle").textContent = language === "en" ? "中文" : "EN";
   $("language-toggle").title =
@@ -2574,6 +3006,7 @@ function applyLocale() {
   }
 }
 function applyTheme() {
+  requestRender();
   document.body.classList.toggle("light-mode", theme === "light");
   scene.background.set(theme === "light" ? "#e5ebef" : "#0a0e13");
   $("theme-color")?.setAttribute(
@@ -2646,6 +3079,57 @@ $("apply-source").addEventListener("click", async () => {
     )
   )
     recordHistoryNow("源码编辑");
+});
+setupRosPanel({
+  state: () => ({
+    doc: robotDoc,
+    files: meshFiles,
+    unitree: unitreeModel,
+    revision,
+    busy: scanBusy || loading,
+    unapplied: !!robotDoc && $("source-editor").value !== robotXml,
+    pose: jointSnapshot(),
+    configuration: configurationState,
+    analysis: structuredClone(analysisReports),
+    collision: collisionEngine?.getDiagnostics(),
+  }),
+  getBounds: () => {
+    const bounds = new Map();
+    for (const [name, link] of Object.entries(robot.links)) {
+      const box = visualBounds(link);
+      if (box.size.every((v) => v > 0 && Number.isFinite(v)))
+        bounds.set(name, box);
+    }
+    return bounds;
+  },
+  apply: async (doc, changes, close) => {
+    flushHistory();
+    const snap = configSnapshot();
+    snap.xml = new XMLSerializer().serializeToString(doc);
+    snap.configuration = "已配置";
+    for (const c of changes)
+      if (
+        c.field === "type" ||
+        (["upper", "lower"].includes(c.field) && c.before === null)
+      )
+        delete snap.angles[c.name];
+    if (
+      !(await loadRobot(snap.xml, currentName, meshFiles, false, true, {
+        snapshot: snap,
+        keepHistory: true,
+      }))
+    )
+      throw Error($("status-message").textContent);
+    recordHistoryNow("ROS 2 / AI");
+    close();
+    await autoConfigureRobot();
+  },
+  configure: autoConfigureRobot,
+  stop: () => {
+    if (scanBusy) $("cancel-scan").click();
+  },
+  download,
+  tr,
 });
 theme = localStorage.getItem("techabj-theme") === "light" ? "light" : "dark";
 applyTheme();

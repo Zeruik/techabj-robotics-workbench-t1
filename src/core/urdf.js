@@ -153,8 +153,14 @@ export function validateUrdf(doc) {
     if (["revolute", "prismatic"].includes(type)) {
       if (!limit) warnings.push(`${name} 缺少 limit，导出运行前需补全`);
       else {
-        const lower = scalar(limit, "lower", `${name} limit.lower`),
-          upper = scalar(limit, "upper", `${name} limit.upper`);
+        const bound = (key) => {
+          if (limit.hasAttribute(key))
+            return scalar(limit, key, name + " limit." + key);
+          warnings.push(name + " 缺少 limit." + key + "，补齐前跳过扫描");
+          return null;
+        };
+        const lower = bound("lower"),
+          upper = bound("upper");
         if (lower !== null && upper !== null && lower > upper)
           errors.push(`${name} 的 lower 不能大于 upper`);
       }

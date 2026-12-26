@@ -1,61 +1,108 @@
 # TECHABJ Robotics Workbench T1
 
-**T1 · 第一代本地机器人模型可视化、关节配置和安全范围扫描工具。** Version `1.1.0`.
+**本地 3D 机器人工作台 · T1 v1.2.0**
+打开 URDF 或一组 STL，配置关节和惯量，检查自碰撞，再把模型、网格和当前姿态一起带到 ROS 2。作者为 TechABJ（哔哩哔哩「理工阿白菌」）。
 
-TECHABJ Robotics Workbench 默认载入宇树 Go2 官方机器人描述，也可以打开其他 URDF 模型及网格文件。在浏览器中查看三维模型、拖动关节预览姿态、自动扫描关节范围和末端 XYZ/RPY 包络、编辑原始 XML，并导出模型和当前关节姿态 JSON。导入的模型文件在本机浏览器中读取，项目不会上传用户导入的模型内容。作者：TechABJ（Bilibili：理工阿白菌）。
+[**下载 Windows x64 免安装版**](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.2.0/TECHABJ-T1-v1.2.0-windows-x64.zip) · [SHA-256 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.2.0/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
 
-## 快速开始（Windows）
+![工作台载入宇树 Go2 并自动扫描关节和四足末端](docs/workbench.png)
 
-需要 Python 3.10+ 与 Node.js 22.12+（推荐 22 LTS）。首次运行：
+## Windows 解压即用
+
+1. 下载 `TECHABJ-T1-v1.2.0-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
+2. 双击解压目录内的 **TECHABJ-T1.exe**。控制窗口会显示本机网址，默认浏览器会打开工作台。首次进入可直接用内置宇树 Go2 试跑。
+3. 使用中保留控制窗口。完成后先点 **保存工程** 下载 `.urdfw`，再点 **停止并退出** 或关闭控制窗口。仅关闭浏览器标签页时服务仍在运行。
+
+适用于 64 位 Windows 10 / 11 和支持 WebGL 2 的 Edge、Chrome 等现代浏览器。运行工作台不需要安装 Python、Node.js、Go、ROS、插件或管理员权限。网页、脚本和示例都在 EXE 内，可离线操作。导入模型由本机浏览器处理。默认服务只绑定 `127.0.0.1`，端口 5181 被占用时自动选择空闲端口。若网页未弹出，点击 **打开工作台** 或复制窗口里的完整地址。
+
+本版 EXE 未做代码签名，Windows 可能提示未知发布者。请从本仓库的 Releases 下载，解压前可在下载目录用 PowerShell 算出 SHA-256，与上面的校验文件逐字对照。校验不符请勿运行。
 
 ```powershell
-npm ci
-python run.py start
+Get-FileHash -Algorithm SHA256 -LiteralPath .\TECHABJ-T1-v1.2.0-windows-x64.zip
 ```
 
-浏览器会打开 `http://127.0.0.1:5173/`。之后用以下命令管理服务：
+**Windows quick start** — Extract the portable ZIP, double-click `TECHABJ-T1.exe` and keep its window open. Click **EN** for English. Save your project before closing the launcher. The offline workbench uses the default WebGL 2 browser. ROS 2 is needed only on the system where you build the exported package.
 
-```powershell
-python run.py status
-python run.py stop
+## 从工作台到 ROS 2
+
+1. 打开包含一个 URDF 和相关资源的目录。自动扫描完成后检查右侧回执、活动范围和警告。也可直接打开示例。
+2. 点 **ROS 2 / AI → 自动识别并预览建议**。工作台会识别缺失轴向、视觉几何可补的碰撞体、已知质量可估算的惯量。复制视觉几何可能使复杂模型变慢。缺少行程、额定速度、扭矩或推力时，请按图纸和规格书补齐。默认值仅用于空缺字段。
+3. 复核差异后点 **应用改动并重新扫描**。重新打开面板，处理剩余阻塞项。可单独下载 **模型报告 JSON**，也可直接点 **下载 ROS 2 ZIP**。
+4. 将 ZIP 解压到 ROS 2 工作空间的 `src` 目录，确保只有一层包目录。例如 `src/go2_description/package.xml`。在已配置 ROS 2 Jazzy、colcon 和 rosdep 的 Ubuntu 24.04 上，从工作空间根目录执行以下命令。自定义模型请替换包名。
+
+```bash
+source /opt/ros/jazzy/setup.bash
+rosdep install --from-paths src --ignore-src -r -y
+colcon build --packages-select go2_description
+source install/setup.bash
+ros2 launch go2_description display.launch.py
 ```
 
-也可以双击 `启动.bat` 或 `关闭.bat`。首次使用仍需先执行一次 `npm install`。
+![ROS 2 导出面板和 AI 方案预览入口](docs/ros.png)
+
+没有图形桌面时，在最后一条命令末尾加 `rviz:=false`。已有独立的 `/joint_states` 来源时，加 `publish_joints:=false` 避免重复发布。检查 `/robot_description`、`/joint_states`、`/tf` 和 `/tf_static`。RViz 的固定坐标系取模型根 Link。具体用法可参阅 [robot_state_publisher](https://github.com/ros/robot_state_publisher/tree/jazzy) 与 [joint_state_publisher](https://github.com/ros/joint_state_publisher/tree/ros2/joint_state_publisher)。
+
+| 导出内容 | 用途 |
+| --- | --- |
+| `urdf/robot.urdf` 与 `meshes/` | 只收集被模型引用的资源并去重，重写为包内 `package://` 路径。无外部资源时省略 meshes 目录。 |
+| `package.xml` 与 `CMakeLists.txt` | ament_cmake 描述包。重新分发前核对模型许可证并替换维护者等占位信息。 |
+| `launch/display.launch.py` 与 `rviz/model.rviz` | 启动状态发布器和 RViz 预览，只加载描述模型。 |
+| `config/pose.json` 与 `workbench.json` | 保存独立关节初始姿态、模型参数、碰撞诊断、现有采样分析及 ROS 2 预检结果。 |
+
+**范围与限制**　Windows 版负责建模和导出。ROS 2 运行环境需另备。描述包只用于可视化，不启动硬件控制器、驱动、Gazebo 或训练任务。导出移除 Gazebo 插件、transmission 与 ros2_control 扩展，原始工程请单独保留。支持 STL、自包含 DAE、纯几何 OBJ 以及 URDF 中直接引用的 PNG/JPEG。不打包 OBJ 的外部 MTL 和 DAE 外链纹理。请先把 Xacro 展开成 URDF。导出前请检查模型中的注释、名称、网格元数据和共享许可。
+
+## 从 STL 或大模型方案开始
+
+只有 STL 时，先按 mm 或 m 选择单位，再选择文件。工作台创建固定装配。若各零件共用 CAD 坐标，请在关节面板中填入安装原点、类型、父零件和实际上下限，勾选 **保留零位装配位置** 后点 **应用连接**。工作台会换算视觉、碰撞和惯性原点。普通的 **应用原点** 会直接调整安装变换。几何本身无法唯一确定运动链和额定参数。
+
+在 **ROS 2 / AI → AI 助手** 中复制提示词，把经过核实的装配关系、轴心和参数一并提供给助手。粘回 JSON 方案就能检查改动。浏览器代理还可使用 `window.techabj.inspect()`、`draft()`、`preview(plan)`、`configure()` 和 `exportRos2()`。工作台没有内置云模型或密钥，向第三方粘贴前请检查名称、尺寸和参数。详见 [助手接口与双 STL 实例](docs/agent.md)。
 
 ## 使用方法
 
-1. 打开一个 `.urdf`，或选文件夹一次导入描述与网格。打开工程/保存工程会读写 `.urdfw` 压缩工程，其中包含 URDF、网格与配置状态；单独导出 `.urdf` 时网格仍需一并交付。资源必须是工程相对路径，歧义文件名和外部 URL 会被拒绝。导入后自动检测并扫描，顶部状态显示“未配置、已配置、自动配置中、已自动配置”。停止分析会取消扫描并恢复该次扫描开始前的关节姿态。
-2. **没有 URDF 时**可导入 STL 文件组装静态零件集合。默认 STL 单位为 mm，可切换 m。每个网格会成为一个零件，初始按固定关节连接；工具无法仅从网格可靠推断真实铰链与运动顺序。选中零件后用右侧父零件、关节类型和三轴原点编辑器逐步定义装配；应用前会校验 URDF 树。
-3. 在左侧结构树或三维视口选择 Link。右侧可以隐藏/显示、重命名 URDF Link、恢复导入时的名称、调节透明度并恢复默认。选中 Link 后可直接扫描关联关节。选择 Joint 后可拖动限位滑块或机器人预览姿态；红绿蓝三轴操控器提供关节安装原点平移和 Roll/Pitch/Yaw 旋转。URDF 单个 revolute Joint 仍只有一条运动轴，多轴运动由多个关节组合。
-4. 关节限制面板提供可选的速度上限（rad/s）和最大 effort（转动关节通常是 N·m，移动关节通常是 N）。勾选并填值后写入 URDF；关闭勾选或留空会移除对应限制。它们是 URDF 元数据，不会把网页变成带执行器动力学的物理仿真器。
-5. 自动扫描得到各关节的连续安全区以及选定末端的六维空间包络。安全区基于当前其余关节姿态逐关节扫描。一键配置使用每关节 32 个区间样本和 128 个六维姿态样本；手动“扫描全部安全范围”和“扫描末端 XYZ + 姿态”分别使用 120 与 1024 个样本，计算更慢、采样更密。自动配置只写入包含当前载入姿态的候选限位区，边界向内缩一个采样间距；这些离散限位不是多关节同时运动的安全证明。末端 Link 可在扫描栏显式选择，包含树形机构的分支。
-6. 展开“总质量分配”，输入 kg 总质量，勾选要参与分配的封闭视觉网格 Link，然后点击“按体积分配质量”。质量按每个 Link 的封闭三角网格体积比例分配并写入 URDF；既有惯量张量按质量比例缩放，新建惯量使用包围盒估算。请在工程使用前复核密度与估算假设。
-7. 配置历史支持最多 80 个撤销 / 重做快照，覆盖关节姿态、轴与安装原点、连接、限位、零件名称、透明度、可见状态和质量修改。点击时间线步骤可以恢复。使用“URDF 源码”编辑 XML，返回视图仍保留未应用文本。分别导出 URDF 文件与 `robot-pose.json`；URDF 本身不保存关节当前角度。
-8. 自动配置后先在右侧查看“自动配置结果确认”，检查 URDF 结构、候选限位数和模型提示，再确认继续。选择纯单目、双目深度或 RGB-D，并可增加超声/声呐、LiDAR、PyTorch 与强化学习方向；ROS、Gazebo 版本可填写或留空要求后续核对兼容性。点击“生成实施指南和提示词”后可复制 ROS/Gazebo/PyTorch 提示词或下载中英文 Markdown 指南。传感器选择是集成计划，不会凭空添加传感器硬件、外参或插件；生成器也不会安装依赖、运行仿真或训练模型。
+1. 打开一个 `.urdf`，或选文件夹一次导入描述与网格。打开工程/保存工程会读写 `.urdfw` 压缩工程，其中包含 URDF、网格与配置状态。单独导出 `.urdf` 时网格仍需一并交付。资源必须是工程相对路径，歧义文件名和外部 URL 会被拒绝。导入后自动检测并扫描，顶部状态显示“未配置、已配置、自动配置中、已自动配置”。停止分析会取消扫描并恢复该次扫描开始前的关节姿态。
+2. **没有 URDF 时**可导入 STL 文件组装静态零件集合。默认 STL 单位为 mm，可切换 m。每个网格会成为一个零件，初始按固定关节连接。工具无法仅从网格可靠推断真实铰链与运动顺序。选中零件后用右侧父零件、关节类型和三轴原点编辑器逐步定义装配。应用前会校验 URDF 树。
+3. 在左侧结构树或三维视口选择 Link。右侧可以隐藏/显示、重命名 URDF Link、恢复导入时的名称、调节透明度并恢复默认。选中 Link 后可直接扫描关联关节。选择 Joint 后可拖动限位滑块或机器人预览姿态。红绿蓝三轴操控器提供关节安装原点平移和 Roll/Pitch/Yaw 旋转。URDF 单个 revolute Joint 仍只有一条运动轴，多轴运动由多个关节组合。
+4. 关节限制面板提供可选的速度上限（rad/s）和最大 effort（转动关节通常是 N·m，移动关节通常是 N）。勾选并填值后写入 URDF。关闭勾选或留空会移除对应限制。它们是 URDF 元数据，不会把网页变成带执行器动力学的物理仿真器。
+5. 自动扫描得到各关节的连续安全区以及选定末端的六维空间包络。安全区基于当前其余关节姿态逐关节扫描。一键配置使用每关节 32 个区间样本和 128 个六维姿态样本。手动“扫描全部安全范围”使用 120 个区间，“扫描末端 XYZ + 姿态”使用 1024 个姿态样本，计算更慢、采样更密。自动配置只写入包含当前载入姿态的候选限位区，只在发现干涉的边缘向内留一个采样间距，不重复收缩无干涉的机械边界。这些离散限位不是多关节同时运动的安全证明。末端 Link 可在扫描栏显式选择，包含树形机构的分支。
+6. 展开“总质量分配”，输入 kg 总质量，勾选要参与分配的封闭视觉网格 Link，然后点击“按体积分配质量”。质量按每个 Link 的封闭三角网格体积比例分配并写入 URDF。既有惯量张量按质量比例缩放，新建惯量使用包围盒估算。请在工程使用前复核密度与估算假设。
+7. 配置历史支持最多 80 个撤销 / 重做快照，覆盖关节姿态、轴与安装原点、连接、限位、零件名称、透明度、可见状态和质量修改。点击时间线步骤可以恢复。使用“URDF 源码”编辑 XML，返回视图仍保留未应用文本。分别导出 URDF 文件与 `robot-pose.json`。URDF 本身不保存关节当前角度。
+8. 自动配置后先在右侧查看“自动配置结果确认”，检查 URDF 结构、候选限位数和模型提示，再确认继续。选择纯单目、双目深度或 RGB-D，并可增加超声/声呐、LiDAR、PyTorch 与强化学习方向。ROS、Gazebo 版本可填写或留空要求后续核对兼容性。点击“生成实施指南和提示词”后可复制 ROS/Gazebo/PyTorch 提示词或下载中英文 Markdown 指南。传感器选择是集成计划，不会凭空添加传感器硬件、外参或插件。生成器也不会安装依赖、运行仿真或训练模型。
 
-窗口宽度低于 850 px 时，结构、三维视图和检查器会纵向排列，页面可上下滚动；扫描与主题/语言等操作仍保留，不再因窄屏被隐藏。
+窗口宽度低于 850 px 时，结构、三维视图和检查器会纵向排列，页面可上下滚动。扫描与主题/语言等操作仍保留，不再因窄屏被隐藏。
 
-自碰撞使用缓存的 BVH 查三角面相交，并对适用的封闭网格补充实体包含检查。相邻链和固定刚性组件按装配关系排除。移动操作对每个中间姿态采样（旋转约 1°、平移约 2 mm），但不构成数学上的连续运动碰撞证明。质量体积工具拒绝开口、非流形及方向不一致网格；封闭检查也不证明网格没有自交。浮动和平面关节不纳入自动扫描；连续关节扫描 -π 到 +π，但不自动改写其连续语义。
+自碰撞使用缓存的 BVH 查三角面相交，并对适用的封闭网格补充实体包含检查。相邻链和固定刚性组件按装配关系排除。移动操作对每个中间姿态采样（旋转约 1°、平移约 2 mm），但不构成数学上的连续运动碰撞证明。质量体积工具拒绝开口、非流形及方向不一致网格。封闭检查也不证明网格没有自交。浮动和平面关节不纳入自动扫描。连续关节扫描 -π 到 +π，但不自动改写其连续语义。
 
-## 验证和开发
+
+## 源码开发
+
+源码版使用 Node.js 22.12+、npm 和 Python 3.10+。在仓库根目录执行 `npm ci`，然后执行 `python run.py start`。也可使用 `启动.bat` 和 `关闭.bat`。用 `python run.py status` 查询状态，`python run.py stop` 停止。开发服务默认使用 `http://127.0.0.1:5173/`，日志放在被忽略的 `.runtime/` 下。请通过启动器打开网页。
 
 ```powershell
 npm ci
 npm run test:unit
 python -m unittest discover -s tests -p 'test_*.py'
-npx playwright install chromium
+npx playwright install --only-shell chromium
 npm test
 npm run build
 npm audit --audit-level=high
 npm run audit:release -- --stage
 ```
 
-最后一条生成 `.release/` 下的独立发布候选包和 SHA-256 清单。发布应以该候选包为唯一来源。GitHub Actions 运行单元、界面、Python 生命周期、构建、依赖与发布候选检查。启动器默认只监听 `127.0.0.1`，`python run.py start --port 5200` 可指定空闲端口；运行日志保存在被忽略的 `.runtime/` 目录。
+### 构建 Windows x64 发布包
 
-## 开源基础
+发布机另需 Go 1.27.5、MinGW-w64 的 `windres` 和上述 Playwright Chromium。项目使用标准库编译原生控制窗口并嵌入前端生产构建。第三方许可、内部文件清单和 SHA-256 校验文件随构建生成。
 
-3D 场景和 URDF 解析基于 [Three.js](https://github.com/mrdoob/three.js)（MIT）、[urdf-loader](https://github.com/gkjohnson/urdf-loaders)（Apache-2.0）及 [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh)（MIT）。本项目没有复制其源码；依赖由 npm 安装。`urdf-loader` 的 Apache-2.0 条款与 NASA/JPL 署名限制见上游仓库。
+```powershell
+npm run package:win
+npm run test:win
+```
 
-项目日志见 [CHANGELOG.md](CHANGELOG.md)。
+产物在 `.release/windows/`。验收从磁盘 ZIP 解压，在只保留系统路径的子进程中启动 EXE，核对服务与资源哈希，离线加载 Go2、扫描并导出，再检查关闭和端口占用。可在带默认浏览器的测试桌面上运行 `python scripts/test-desktop.py <解压后 EXE 路径>` 验证正常启动和退出。源码审计会另建允许发布的目录及清单，不包含本机运行记录。
 
-版权所有 © 2026 TechABJ · 理工阿白菌。项目代码采用 MIT License；各机器人模型保留其上游许可。
+[GitHub Actions](https://github.com/Zeruik/techabj-robotics-workbench-t1/actions/workflows/ci.yml) 验证 Windows 成品和由其导出的 Go2 包。ROS 2 作业使用 [Jazzy ros-base 镜像](https://github.com/osrf/docker_images/tree/master/ros/jazzy/ubuntu/noble/ros-base)，运行 colcon 和无界面 launch，核对关节值、动态 TF、静态 TF 与模型描述。该测试不覆盖实机和图形桌面。
+
+## 开源与许可
+
+工作台基于 [Three.js](https://github.com/mrdoob/three.js)、[three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh)、[urdf-loader](https://github.com/gkjohnson/urdf-loaders) 和 [fflate](https://github.com/101arrowz/fflate)。内置 [Unitree Go2 模型来源](public/robots/unitree-go2/SOURCE.md) 和 [BSD 3-Clause 许可](public/robots/unitree-go2/LICENSE) 单独保留。NASA/JPL 相关声明见 [urdf-loader 上游](https://github.com/gkjohnson/urdf-loaders) 和发行包 `licenses` 目录。
+
+版权所有 © 2026 TechABJ · 理工阿白菌。项目代码采用 [MIT License](LICENSE)。另见 [隐私与工程边界](SECURITY.md)。
