@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 import rclpy
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import CompressedImage, Imu, MagneticField, JointState
+from sensor_msgs.msg import CompressedImage, Imu, MagneticField, JointState, NavSatFix
 from std_msgs.msg import Float64, String
 
 rclpy.init()
@@ -33,6 +33,7 @@ listen("camera/image_raw/compressed", CompressedImage)
 listen("motor/left_knee/state", JointState)
 listen("motor/left_knee/current_a", Float64)
 listen("terrain", String)
+listen("gps/fix", NavSatFix)
 with tempfile.TemporaryDirectory() as tmp:
     cfg["video"] = tmp + "/camera.avi"
     video = cv2.VideoWriter(cfg["video"], cv2.VideoWriter_fourcc(*"MJPG"), 20, (96, 64))
@@ -40,6 +41,8 @@ with tempfile.TemporaryDirectory() as tmp:
         video.write(np.full((64, 96, 3), 130, dtype=np.uint8))
     video.release()
     ports = [pty.openpty(), pty.openpty()]
+    gps, slave_gps = pty.openpty()
+    cfg["gps"] = os.ttyname(slave_gps)
     cfg["serial"] = [os.ttyname(slave) for master, slave in ports]
     path = Path(tmp, "config.json")
     path.write_text(json.dumps(cfg))
@@ -48,7 +51,8 @@ with tempfile.TemporaryDirectory() as tmp:
     target = ("127.0.0.1", cfg["port"])
     try:
         deadline = time.monotonic() + 30
-        while len(received) < 10 and time.monotonic() < deadline:
+        while len(received) < 11 and time.monotonic() < deadline:
+            os.write(gps, b"$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n")
             assert proc.poll() is None
             udp.sendto(b'{"id":"back","gyro":[0,0,NaN],"accel":[0,0,0]}', target)
             udp.sendto(b'{"id":"terrain","label":"stairs"}', target)
@@ -68,6 +72,8 @@ with tempfile.TemporaryDirectory() as tmp:
             assert msg.angular_velocity.x == i and msg.orientation_covariance[0] == -1
         assert received["imu/back/mag"].magnetic_field.z == 1e-5
         assert received["terrain"].data == "stairs"
+        assert abs(received["gps/fix"].latitude - 48.1173) < 1e-6
+        assert abs(received["gps/fix"].altitude - 592.3) < 1e-6
         assert received["motor/left_knee/state"].effort[0] == 3
         assert received["motor/left_knee/current_a"].data == 2
         image = cv2.imdecode(np.frombuffer(received["camera/image_raw/compressed"].data, np.uint8), 1)

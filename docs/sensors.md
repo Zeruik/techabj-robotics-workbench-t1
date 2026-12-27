@@ -15,6 +15,21 @@ techabj-ros start
 - start 自动加载系统 ROS 2，默认接收 127.0.0.1:9750。另开终端执行 `techabj-ros watch` 查看话题和类型，`techabj-ros record` 在当前目录记录 /t1 下的消息和配置中的额外话题。Ctrl+C 停止。视频占用空间较大，录制前检查磁盘。录制可能含人像和环境信息，别把数据包和配置上传仓库。
 - 没有硬件可单独执行 `techabj-ros demo`，只在 /t1_demo 下发布模拟 IMU，和真实采集分开。仅需本机通信时，各终端先设置 `export ROS_LOCALHOST_ONLY=1`。
 
+## 设备调试台
+
+在应用菜单打开 TECHABJ 设备调试台或运行 `techabj-debug`，无需启动 ROS。先确认板卡手册中的端口用途。打开串口可能改变 DTR/RTS 并复位某些板子。调试前断开执行器动力，使用测试总线。每次发送都要勾选许可并确认目标和内容。界面只保留近期记录，不自动写盘。
+
+| 入口 | 使用方法 |
+|---|---|
+| 检查 4G | 使用 ModemManager 的 mmcli 读取状态、注册和信号，按按钮刷新。缺组件时可执行 `sudo apt install modemmanager`，注意服务可能探测串口。联网和 APN 由系统网络设置管理。 |
+| GPS / NMEA | 选择模块的 NMEA 输出口，设置波特率并连接。需模块已启用 GGA。默认隐藏经纬度，勾选显示位置可本地查看。不要误选 AT、诊断或数据口。 |
+| RS-485 / UART | 使用自动收发方向的 USB 转 485 适配器。设置波特率和校验位，按字节显示 HEX。输入不带 CRC 的 Modbus RTU 帧可自动追加低字节在前的 CRC16。接收块不代表完整协议帧。 |
+| SocketCAN | 通过板厂驱动和系统工具预先启用 can0 等接口并确认速率。经典 CAN 数据帧支持标准或扩展 ID，发送 1 至 8 字节。无 CAN FD、自动重发任务或厂商电机解码。应用禁发不等同于控制器硬件静默。 |
+
+**将 GPS 送入 ROS 2**：先断开调试台的 GPS 连接，再运行 `techabj-ros configure`，分别选择 ESP32 串口和 GPS 串口并设置 GPS 波特率。运行 `techabj-ros start` 后订阅 `/t1/gps/fix`（sensor_msgs/NavSatFix，传感器 QoS）。仅接收校验有效的 GGA，使用主机处理时间，椭球高按海拔加大地水准面差计算，缺少数据时为 NaN。无定位时状态为 NO_FIX。停止输出时应检查时间戳。未校准 GPS 天线与机体之间的变换。
+
+位置隐藏仅适用于 GPS 预览。通用串口显示原始字节，ROS 话题和录制包会包含真实位置。仅本机使用时在各终端设置 `export ROS_LOCALHOST_ONLY=1`。不要公开上传含轨迹的录制文件。
+
 ## 接线与数据约定
 
 推荐 RK3588 或 x86-64 PC 做接收主机。其他运行相同 Ubuntu arm64 的树莓派、Jetson、RK356x 可检查环境后试用。板厂内核、UART 引脚、摄像头驱动和硬件加速需单独适配。ESP32 和 K230 作为数据源。这里没有 ESP 固件、控制输出或 ROS 1 桥。

@@ -30,7 +30,10 @@ jobs:
           techabj-t1 --version
           techabj-ros doctor
           techabj-ros init
-          printf '0\n-\n127.0.0.1\n' | techabj-ros configure
+          printf '0\n0\n-\n127.0.0.1\n' | techabj-ros configure
+          desktop-file-validate /usr/share/applications/techabj-debug.desktop
+          sudo apt-get install -y --no-install-recommends xvfb xauth
+          xvfb-run -a /usr/bin/python3 scripts/test-console.py
           techabj-ros setup --yes
           bash -c 'source /opt/ros/humble/setup.bash && /usr/bin/python3 scripts/test-gateway.py'
           (cd .release/linux && sha256sum -c SHA256SUMS-linux.txt)
@@ -39,6 +42,8 @@ jobs:
         run: |
           sudo apt-get purge -y techabj-t1
           test ! -e /usr/bin/techabj-ros
+          test ! -e /usr/bin/techabj-debug
+          test ! -e /usr/share/applications/techabj-debug.desktop
           for file in /usr/bin/techabj-t1 /usr/share/techabj-t1 /usr/share/applications/techabj-t1.desktop /usr/share/icons/hicolor/scalable/apps/techabj-t1.svg; do
             test ! -e "$file"
           done

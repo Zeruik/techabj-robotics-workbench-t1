@@ -18,6 +18,9 @@ import threading
 import time
 import urllib.request
 
+sys.path.insert(0, "/usr/share/techabj-t1")
+import t1_io
+
 SYSTEMS = {
     "22.04": ("humble", "jammy", "110b9a462d55252decb8b7c816f61c2ba0d9890ce5fb93ac504e97cae5860d76"),
     "24.04": ("jazzy", "noble", "f31d84adf5054c7d60ded0e82c0f776a77ea33af53d08f40b9ad7c94cca55296"),
@@ -26,7 +29,7 @@ OS = platform.freedesktop_os_release()
 DISTRO, SUITE, DIGEST = SYSTEMS.get(OS.get("VERSION_ID"), ("", "", ""))
 CONFIG = Path.home() / ".config/techabj-t1/sensors.json"
 IMUS = ["back", "left_thigh", "left_shin", "right_thigh", "right_shin"]
-DEFAULT = dict(bind="127.0.0.1", port=9750, serial=[], baud=115200, video="",
+DEFAULT = dict(bind="127.0.0.1", port=9750, serial=[], baud=115200, video="", gps="", gps_baud=9600,
                namespace="t1", imus=IMUS, motors=["left_knee", "right_knee"],
                watch=["/scan", "/terrain", "/camera/image_raw"])
 FIELDS = ("torque_nm", "current_a", "voltage_v", "angle_rad", "absolute_rad")
@@ -44,6 +47,7 @@ def doctor():
         for device in sorted(Path("/dev").glob(pattern)):
             print(device, "readable" if os.access(device, os.R_OK) else "permission denied")
     print("CAN:", [p.name for p in Path("/sys/class/net").glob("*can*")])
+    print("4G:", t1_io.modem())
     print("Config:", CONFIG, "exists" if CONFIG.exists() else "defaults")
     print("Missing:", [p for p in PACKAGES if subprocess.run(
         ["dpkg-query", "-W", "-f=" + "$" + "{Status}", p], capture_output=True,
@@ -86,6 +90,7 @@ def gateway(cfg, demo):
     import rclpy
     from rclpy.qos import qos_profile_sensor_data
     from sensor_msgs.msg import Imu, MagneticField, CompressedImage, JointState
+    from sensor_msgs.msg import NavSatFix, NavSatStatus
     from std_msgs.msg import Float64, String
 
     rclpy.init(args=[])
@@ -145,11 +150,16 @@ def gateway(cfg, demo):
                         time.sleep(0.03)
                 else:
                     import serial
-                    handle = serial.Serial(source, cfg["baud"], timeout=1)
+                    gps = source == cfg["gps"]
+                    handle = serial.Serial(source, cfg["gps_baud"] if gps else cfg["baud"], timeout=1, exclusive=True)
                     while rclpy.ok():
                         line = handle.read_until(size=4096)
                         if line.endswith(b"\n") and not frames.full():
-                            frames.put_nowait(line.decode("utf8", "replace"))
+                            if gps:
+                                if line[3:6] == b"GGA":
+                                    frames.put_nowait(("gps", line))
+                            else:
+                                frames.put_nowait(line.decode("utf8", "replace"))
             except Exception as exc:
                 print("Input retry:", type(exc).__name__, flush=True)
             finally:
@@ -161,7 +171,7 @@ def gateway(cfg, demo):
     if not demo:
         sock.bind((str(ipaddress.IPv4Address(cfg["bind"])), cfg["port"]))
         sock.setblocking(False)
-        for device in cfg["serial"] + (["video"] if cfg["video"] else []):
+        for device in cfg["serial"] + ([cfg["gps"]] if cfg["gps"] else []) + (["video"] if cfg["video"] else []):
             threading.Thread(target=reader, args=(device,), daemon=True).start()
     print("Publishing", prefix, "Ctrl+C to stop", flush=True)
     report = 0
@@ -189,7 +199,13 @@ def gateway(cfg, demo):
                     item = frames.get_nowait()
                     stamp = node.get_clock().now().to_msg()
                     try:
-                        if isinstance(item, bytes):
+                        if isinstance(item, tuple):
+                            fix = t1_io.gga(item[1].decode("ascii"))
+                            msg = NavSatFix()
+                            msg.status.status = NavSatStatus.STATUS_FIX if fix else NavSatStatus.STATUS_NO_FIX
+                            msg.latitude, msg.longitude, msg.altitude = fix or (math.nan,) * 3
+                            send("gps/fix", msg, "gps_link")
+                        elif isinstance(item, bytes):
                             send("camera/image_raw/compressed", CompressedImage(format="jpeg", data=item), "camera_optical")
                         else:
                             publish(json.loads(item))
@@ -226,6 +242,15 @@ def configure(path):
             cfg["serial"] = list(dict.fromkeys(str(devices[int(s)-1]) for s in answer))
         else:
             raise ValueError("串口编号无效")
+    gps = input("GPS NMEA 串口编号，0 清空，回车保留 > ").strip()
+    if gps:
+        if not gps.isdecimal() or int(gps) > len(devices):
+            raise ValueError("GPS 串口编号无效")
+        cfg["gps"] = str(devices[int(gps)-1]) if int(gps) else ""
+        if cfg["gps"]:
+            cfg["gps_baud"] = int(input("GPS 波特率，回车使用 9600 > ") or 9600)
+    if cfg["gps"] in cfg["serial"]:
+        raise ValueError("GPS 与 ESP32 不能共用同一个串口")
     print("视频设备", *sorted(Path("/dev").glob("video*")))
     video = input("K230 视频 URL 或相机序号，- 清空，回车保留 > ").strip()
     if video:
@@ -284,7 +309,10 @@ def main():
     names = cfg["imus"] + cfg["motors"] + ["terrain"]
     if len(set(names)) != len(names) or not all(re.fullmatch("[A-Za-z_][A-Za-z0-9_]*", k) for k in names + [cfg["namespace"]]):
         raise ValueError("Invalid/duplicate sensor or namespace")
-    if not all(re.fullmatch(r"/dev/(pts/\d+|tty(USB|ACM|S|AMA)\d+|serial/by-id/[^/]+)", s) for s in cfg["serial"]):
+    devices = cfg["serial"] + ([cfg["gps"]] if cfg["gps"] else [])
+    if len({Path(s).resolve() for s in devices}) != len(devices):
+        raise ValueError("Duplicate serial device")
+    if not all(re.fullmatch(r"/dev/(pts/\d+|tty(USB|ACM|S|AMA)\d+|serial/by-id/[^/]+)", s) for s in devices):
         raise ValueError("Invalid serial device")
     if args.action in ("watch", "record"):
         topics = ["/" + cfg["namespace"] + "/.*", *cfg["watch"]]

@@ -1,5 +1,10 @@
 # 项目日志
 
+## T1 v1.5.0
+
+- Linux 新增独立调试台，提供串口、Modbus CRC、SocketCAN、4G 状态与 GPS 预览。
+- ROS 2 接收助手增加独立 NMEA 串口、波特率配置和 NavSatFix 输出。
+
 ## 2026-12-27 · T1 v1.4.1
 
 - 新增 Linux 接入助手，支持 ROS 2 依赖安装、板卡和设备检查、串口及 UDP 输入、视频转发、话题查看与 rosbag2 录制。

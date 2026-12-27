@@ -19,7 +19,12 @@ Exec=techabj-t1
 Icon=techabj-t1
 Terminal=true
 Categories=Development;Science;
-Actions=Draft;Lab;
+Actions=Draft;Lab;Debug;
+
+[Desktop Action Debug]
+Name=Device console
+Name[zh_CN]=设备调试台
+Exec=techabj-debug
 
 [Desktop Action Draft]
 Name=Draft
@@ -69,6 +74,16 @@ with tempfile.TemporaryDirectory() as tmp:
     write("usr/bin/techabj-t1", Path("scripts/linux-launcher.py").read_text().replace("@VERSION@", version), 0o755)
     write("usr/share/applications/techabj-t1.desktop", desktop)
     write("usr/bin/techabj-ros", Path("scripts/techabj-ros.py").read_text(), 0o755)
+    write("usr/bin/techabj-debug", Path("scripts/techabj-debug.py").read_text(), 0o755)
+    write("usr/share/techabj-t1/t1_io.py", Path("scripts/t1_io.py").read_text())
+    write("usr/share/applications/techabj-debug.desktop", """[Desktop Entry]
+Type=Application
+Name=TECHABJ Device Console
+Name[zh_CN]=TECHABJ 设备调试台
+Exec=techabj-debug
+Icon=techabj-t1
+Categories=Development;Science;
+""")
     write("usr/share/icons/hicolor/scalable/apps/techabj-t1.svg", Path("public/brand/techabj-mark.svg").read_bytes())
     licenses = ["LICENSE", "public/Draft-LICENSE.txt", "public/robots/unitree-go2/LICENSE",
                 "public/robots/unitree-go2/SOURCE.md", "docs/licenses/urdf-loader.txt",
@@ -84,8 +99,8 @@ Priority: optional
 Architecture: all
 Maintainer: TechABJ <126167075+Zeruik@users.noreply.github.com>
 Installed-Size: {size}
-Depends: python3 (>= 3.10), xdg-utils
-Suggests: www-browser
+Depends: python3 (>= 3.10), xdg-utils, python3-tk, python3-serial
+Suggests: www-browser, modemmanager, can-utils
 Homepage: https://github.com/Zeruik/techabj-robotics-workbench-t1
 Description: Local URDF and ROS 2 robot design workbench
  Includes Draft, the Go2 model and Robotics Lab. Uses a WebGL 2 browser.
