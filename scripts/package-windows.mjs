@@ -46,6 +46,7 @@ const write = (p, data) => {
   writeFileSync(target, data);
 };
 const publicFiles = new Set([
+  "Draft-LICENSE.txt",
   "brand/techabj-mark.svg",
   "brand/techabj-mark-light.svg",
   ...[
@@ -205,6 +206,7 @@ const entries = {
     "\ufeff" + read("docs/portable.txt").replace(/\r?\n/g, "\r\n"),
   ),
   "LICENSE.txt": readFileSync("LICENSE"),
+  "licenses/Draft.txt": readFileSync("public/Draft-LICENSE.txt"),
   "licenses/Go.txt": readFileSync(join(goroot, "LICENSE")),
   "licenses/Go-patents.txt": readFileSync(join(goroot, "PATENTS")),
   "licenses/Unitree-Go2.txt": readFileSync("public/robots/unitree-go2/LICENSE"),

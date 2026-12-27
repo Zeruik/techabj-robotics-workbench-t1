@@ -22,6 +22,8 @@ import {
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { setupRosPanel } from "./ros-panel.js";
+import { openDraft } from "./draft-panel.js";
+import { renderScale } from "./core/render-scale.js";
 import {
   sampleBases,
   scanCandidate,
@@ -78,7 +80,11 @@ camera.position.set(2.6, -3.2, 2.35);
 camera.up.set(0, 0, 1);
 function createRenderer() {
   try {
-    return new WebGLRenderer({ antialias: true, alpha: false });
+    return new WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      powerPreference: "high-performance",
+    });
   } catch (error) {
     const warning = document.createElement("main");
     warning.className = "file-warning-card";
@@ -154,17 +160,20 @@ let language = localStorage.getItem("techabj-language") === "en" ? "en" : "zh",
   currentInfoKind = null;
 
 let framePending = false;
+const resolution = renderScale(renderer, requestRender, viewport, tr);
 function requestRender() {
   if (framePending) return;
   framePending = true;
-  requestAnimationFrame(() => {
+  requestAnimationFrame((now) => {
     framePending = false;
     if (loading || scanBusy || document.hidden) return;
     controls.update();
+    resolution.beforeFrame(now);
     renderer.render(scene, camera);
   });
 }
 controls.addEventListener("change", requestRender);
+controls.addEventListener("change", resolution.motion);
 document.addEventListener("visibilitychange", requestRender);
 renderer.domElement.addEventListener("webglcontextrestored", requestRender);
 function resize() {
@@ -1242,6 +1251,7 @@ function syncJointInspector(name, value) {
 function setJointAngle(name, value) {
   if (!robot?.joints[name] || scanBusy || loading || !Number.isFinite(value))
     return;
+  resolution.motion();
   const joint = robot.joints[name],
     previous = joint.angle;
   const details = jointDetails(name);
@@ -1347,6 +1357,7 @@ function setScanBusy(value) {
     "export-pose",
     "refresh-model",
     "sample-model",
+    "draft-open",
     "open-from-empty",
     "save-project",
     "open-project",
@@ -1627,6 +1638,7 @@ async function scanTcpWorkspace(generation = null, sampleCount = 1024) {
   const restore = joints.map((d) => ({ joint: d.live, value: d.live.angle })),
     primes = sampleBases(joints.length),
     limits = joints.map((d) => (generation && proposedLimits(d)) || d),
+    contacts = new Map(),
     targets = [...new Set([linkName, ...motionTips()])].map((name) => ({
       name,
       link: robot.links[name],
@@ -1652,8 +1664,25 @@ async function scanTcpWorkspace(generation = null, sampleCount = 1024) {
         ),
       );
       robot.updateMatrixWorld(true);
-      if (findSelfCollision()) collisionCount++;
-      else {
+      const contact = findSelfCollision();
+      if (contact) {
+        collisionCount++;
+        const key = JSON.stringify([
+          contact.linkA,
+          contact.linkB,
+          contact.type,
+        ]);
+        if (!contacts.has(key))
+          contacts.set(key, {
+            linkA: contact.linkA,
+            linkB: contact.linkB,
+            type: contact.type,
+            count: 0,
+            firstSample: i,
+            pose: jointSnapshot(),
+          });
+        contacts.get(key).count++;
+      } else {
         safeCount++;
         for (const { link, spans } of targets) {
           link.getWorldPosition(position);
@@ -1687,6 +1716,7 @@ async function scanTcpWorkspace(generation = null, sampleCount = 1024) {
       sampleCount,
       safeCount,
       collisionCount,
+      firstContacts: [...contacts.values()].sort((a, b) => b.count - a.count),
       comparisonPairs: collisionEngine.getDiagnostics().pairCount,
       frame: "world",
       positionUnit: "m",
@@ -1711,6 +1741,17 @@ async function scanTcpWorkspace(generation = null, sampleCount = 1024) {
           .join("\n")
       : "没有采到无干涉姿态";
     analysisReports.tcp = `末端 Link: ${linkName}\n无干涉采样: ${safeCount}/${sampleCount} · 干涉采样: ${collisionCount}/${sampleCount}\n${summary}\n\n低差异关节空间采样包络；不表示包络内每个目标都可达。`;
+    for (const c of analysisReports.workspace.firstContacts.slice(0, 8)) {
+      analysisReports.tcp +=
+        "\n" +
+        tr("首个干涉对 ", "First contact ") +
+        c.linkA +
+        " ↔ " +
+        c.linkB +
+        " · " +
+        c.count +
+        " ×";
+    }
     if (targets.length > 1)
       analysisReports.tcp +=
         "\n" +
@@ -1724,6 +1765,7 @@ async function scanTcpWorkspace(generation = null, sampleCount = 1024) {
           "No collision pairs. Kinematic envelope only.",
         );
     renderScanResults();
+    if (!generation) resetIntegrationFlow();
     setStatus("末端 XYZ + Roll/Pitch/Yaw 采样完成");
     return true;
   } finally {
@@ -2005,6 +2047,16 @@ function showIntegrationReceipt(appliedCount, skippedCount, validation) {
       `Collision-free six-DoF samples: ${workspaceCounts ? `${workspaceCounts[0]} / ${workspaceCounts[1]}` : "not sampled"}`,
     ),
   ];
+  if (workspace?.firstContacts?.length) {
+    const c = workspace.firstContacts[0];
+    rows.push(
+      tr("组合干涉 · ", "Combined pose contact · ") +
+        c.linkA +
+        " ↔ " +
+        c.linkB +
+        tr(" 等，详见 JSON", " · see JSON"),
+    );
+  }
   for (const text of rows) {
     const item = document.createElement("li");
     item.textContent = text;
@@ -2104,6 +2156,7 @@ function ensureGizmo() {
   });
   gizmo.addEventListener("objectChange", () => {
     if (!gizmoJoint || !gizmo.dragging) return;
+    resolution.motion();
     const rpy = new Euler().setFromQuaternion(gizmoProxy.quaternion, "ZYX");
     applyJointOrigin(gizmoJoint, gizmoProxy.position.toArray(), [
       rpy.x,
@@ -2589,6 +2642,28 @@ $("folder-picker").addEventListener("change", (e) => {
   e.target.value = "";
 });
 $("sample-model").addEventListener("click", loadGo2);
+$("draft-open").addEventListener("click", () => {
+  if (loading || scanBusy) return;
+  openDraft(async ({ xml, angles, originals }) => {
+    if (loading || scanBusy) return false;
+    if (
+      robotDoc &&
+      (dirty || $("source-editor").value !== robotXml || !unitreeModel) &&
+      !confirm(
+        tr(
+          "载入 Draft 会替换当前模型和历史。继续吗？",
+          "Replace current model and history with Draft?",
+        ),
+      )
+    )
+      return false;
+    const ok = await loadRobot(xml, "Draft Cheetah", [], false, false, {
+      snapshot: { angles, originals },
+    });
+    if (ok) dirty = true;
+    return ok;
+  }, tr);
+});
 $("export-urdf").addEventListener("click", exportUrdf);
 $("export-pose").addEventListener("click", exportPose);
 $("frame-model").addEventListener("click", frameModel);
@@ -2719,7 +2794,8 @@ $("validate-model").addEventListener("click", () => {
 });
 window.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-  if ($("ros-dialog").open) return;
+  if ($("ros-dialog").open || document.querySelector(".draft-studio[open]"))
+    return;
   const target = event.target;
   if (target?.matches('input,textarea,[contenteditable="true"]')) return;
   if (event.key.toLowerCase() === "z") {
@@ -2818,6 +2894,7 @@ const dictionary = {
   检查器: "Inspector",
   等待模型: "Waiting for model",
   "导入 URDF 文件开始配置": "Import a URDF file to begin",
+  "Draft · 四足设计": "Draft · Quadruped",
   "导入 URDF 或打开示例": "Import a URDF or load the sample",
   打开文件夹: "Open Folder",
   "打开 URDF": "Open URDF",
@@ -2985,6 +3062,7 @@ function translateNode(node) {
   for (const child of node.childNodes) translateNode(child);
 }
 function applyLocale() {
+  resolution.localize();
   document.documentElement.lang = language === "en" ? "en" : "zh-CN";
   showModelSummary();
   translateNode(document.body);
@@ -3134,6 +3212,8 @@ setupRosPanel({
 theme = localStorage.getItem("techabj-theme") === "light" ? "light" : "dark";
 applyTheme();
 applyLocale();
-if (new URLSearchParams(location.search).get("blank") === "1")
+if (new URLSearchParams(location.search).get("draft") === "1")
+  $("draft-open").click();
+else if (new URLSearchParams(location.search).get("blank") === "1")
   setStatus("准备就绪");
 else loadGo2();

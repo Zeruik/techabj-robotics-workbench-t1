@@ -36,6 +36,7 @@ const expected = [
   "TECHABJ-T1.exe",
   "START-HERE.txt",
   "LICENSE.txt",
+  "licenses/Draft.txt",
   "licenses/Go.txt",
   "licenses/Go-patents.txt",
   "licenses/Unitree-Go2.txt",

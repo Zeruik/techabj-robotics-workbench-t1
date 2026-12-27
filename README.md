@@ -1,15 +1,21 @@
 # TECHABJ Robotics Workbench T1
 
-**本地 3D 机器人工作台 · T1 v1.2.0**
+**本地 3D 机器人工作台 · T1 v1.3.0**
 打开 URDF 或一组 STL，配置关节和惯量，检查自碰撞，再把模型、网格和当前姿态一起带到 ROS 2。作者为 TechABJ（哔哩哔哩「理工阿白菌」）。
 
-[**下载 Windows x64 免安装版**](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.2.0/TECHABJ-T1-v1.2.0-windows-x64.zip) · [SHA-256 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.2.0/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
+[**下载 Windows x64 免安装版**](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.3.0/TECHABJ-T1-v1.3.0-windows-x64.zip) · [SHA-256 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.3.0/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
 
 ![工作台载入宇树 Go2 并自动扫描关节和四足末端](docs/workbench.png)
 
+## 三维性能与 Draft 四足设计
+
+主视口左下角和 Draft 预览左上角可选「自适应」「清晰」「流畅」。浏览器通过 WebGL 2 请求高性能图形设备，实际显卡由系统选择。自适应依据连续交互帧的间隔逐级调整渲染尺寸。流畅模式将运动时的宽高缩至 62.5%，停下约 0.22 秒后恢复。清晰模式保持原分辨率，设备像素比上限为 2。持续拖动时显示近期绘制帧率和分辨率比例。两处共用本地偏好，不采集硬件标识。此功能没有调用 DLSS、FSR 或生成中间帧，CPU 碰撞扫描速度不受影响。
+
+左侧「Draft · 四足设计」提供 169 组 Cheetah 腿长、两种站姿及静态关节力矩。机身使用简化盒体。电机固定为 12 台 MIT U12，数值基于四脚竖直支撑、无额外负载。载入后可导出 URDF 和独立姿态文件。预计算数据来自 [Draft](https://github.com/davidhnguyen2000/draft) 的 3b03e14 版本，见 [MIT 许可](public/Draft-LICENSE.txt)。如需重建数据，在已以可编辑方式安装该版本的 Python 环境运行 `python scripts/build-draft.py`。日常使用无需安装 Draft。
+
 ## Windows 解压即用
 
-1. 下载 `TECHABJ-T1-v1.2.0-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
+1. 下载 `TECHABJ-T1-v1.3.0-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
 2. 双击解压目录内的 **TECHABJ-T1.exe**。控制窗口会显示本机网址，默认浏览器会打开工作台。首次进入可直接用内置宇树 Go2 试跑。
 3. 使用中保留控制窗口。完成后先点 **保存工程** 下载 `.urdfw`，再点 **停止并退出** 或关闭控制窗口。仅关闭浏览器标签页时服务仍在运行。
 
@@ -18,7 +24,7 @@
 本版 EXE 未做代码签名，Windows 可能提示未知发布者。请从本仓库的 Releases 下载，解压前可在下载目录用 PowerShell 算出 SHA-256，与上面的校验文件逐字对照。校验不符请勿运行。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\TECHABJ-T1-v1.2.0-windows-x64.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\TECHABJ-T1-v1.3.0-windows-x64.zip
 ```
 
 **Windows quick start** — Extract the portable ZIP, double-click `TECHABJ-T1.exe` and keep its window open. Click **EN** for English. Save your project before closing the launcher. The offline workbench uses the default WebGL 2 browser. ROS 2 is needed only on the system where you build the exported package.
