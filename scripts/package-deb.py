@@ -68,6 +68,7 @@ with tempfile.TemporaryDirectory() as tmp:
         raise ValueError("Incomplete build")
     write("usr/bin/techabj-t1", Path("scripts/linux-launcher.py").read_text().replace("@VERSION@", version), 0o755)
     write("usr/share/applications/techabj-t1.desktop", desktop)
+    write("usr/bin/techabj-ros", Path("scripts/techabj-ros.py").read_text(), 0o755)
     write("usr/share/icons/hicolor/scalable/apps/techabj-t1.svg", Path("public/brand/techabj-mark.svg").read_bytes())
     licenses = ["LICENSE", "public/Draft-LICENSE.txt", "public/robots/unitree-go2/LICENSE",
                 "public/robots/unitree-go2/SOURCE.md", "docs/licenses/urdf-loader.txt",

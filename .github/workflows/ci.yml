@@ -28,11 +28,17 @@ jobs:
           desktop-file-validate /usr/share/applications/techabj-t1.desktop
           sudo apt-get install -y --reinstall ./.release/linux/*.deb
           techabj-t1 --version
+          techabj-ros doctor
+          techabj-ros init
+          techabj-ros setup --yes
+          source /opt/ros/humble/setup.bash
+          /usr/bin/python3 scripts/test-gateway.py
           (cd .release/linux && sha256sum -c SHA256SUMS-linux.txt)
       - run: npm run test:deb
       - name: Verify removal
         run: |
           sudo apt-get purge -y techabj-t1
+          test ! -e /usr/bin/techabj-ros
           for file in /usr/bin/techabj-t1 /usr/share/techabj-t1 /usr/share/applications/techabj-t1.desktop /usr/share/icons/hicolor/scalable/apps/techabj-t1.svg; do
             test ! -e "$file"
           done
