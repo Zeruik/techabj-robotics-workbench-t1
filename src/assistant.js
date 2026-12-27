@@ -42,6 +42,9 @@ dialog.innerHTML =
   '<div class="ai-options"><button id="ai-preview" disabled>检查 JSON 并预览</button><button id="ai-copy" disabled>复制回答</button></div></section>';
 document.body.append(dialog);
 const el = (name) => dialog.querySelector("#ai-" + name);
+const tr = (zh, en) => (document.documentElement.lang === "en" ? en : zh);
+for (const id of ["answer", "review", "status", "provider", "system"])
+  el(id).dataset.noTranslate = "";
 const provider = el("provider"),
   protocol = el("protocol"),
   endpoint = el("url"),
@@ -77,7 +80,11 @@ function refresh() {
 function resetAnswer(text = "") {
   answer = text;
   el("answer").textContent =
-    text || "回答将显示在这里。不会执行命令或驱动设备。";
+    text ||
+    tr(
+      "回答将显示在这里。不会执行命令或驱动设备。",
+      "Answers appear here. No commands or hardware actions will run.",
+    );
   el("preview").disabled = el("copy").disabled = !text;
 }
 function busy(value) {
@@ -90,7 +97,7 @@ function cancel() {
   active?.abort();
   active = null;
   busy(false);
-  el("status").textContent = "已停止等待";
+  el("status").textContent = tr("已停止等待", "Stopped waiting");
 }
 dialog.onclose = () => {
   cancel();
@@ -107,18 +114,31 @@ el("context").onchange = () => {
     refresh();
   } catch {
     el("context").checked = false;
-    el("status").textContent = "请先加载模型并应用源码修改";
+    el("status").textContent = tr(
+      "请先加载模型并应用源码修改",
+      "Load a model and apply source edits first",
+    );
   }
 };
 export async function openAssistant(plan = "") {
   if (dialog.open) return;
   context = plan;
   el("context").checked = !!plan;
-  el("question").value = plan ? "仅返回符合上述格式的 JSON 配置。" : "";
+  el("question").value = plan
+    ? tr(
+        "仅返回符合上述格式的 JSON 配置。",
+        "Return JSON only, following the schema above.",
+      )
+    : "";
+  resetAnswer();
+  provider.options[1].textContent = tr("智谱 GLM", "GLM");
+  provider.options[4].textContent = tr("Ollama 本机", "Local Ollama");
+  provider.options[5].textContent = tr("自定义", "Custom");
   el("status").textContent = "";
-  el("system").textContent = "读取系统…";
+  el("system").textContent = tr("读取系统…", "Detecting system…");
   dialog.querySelector("details").open = !!plan;
   dialog.showModal();
+  dialog.scrollTop = 0;
   busy(true);
   el("stop").disabled = true;
   try {
@@ -140,7 +160,10 @@ export async function openAssistant(plan = "") {
     busy(false);
     refresh();
   } catch {
-    el("system").textContent = "请从 Windows EXE 或 Ubuntu 安装版启动";
+    el("system").textContent = tr(
+      "请从 Windows EXE 或 Ubuntu 安装版启动",
+      "Start the Windows EXE or Ubuntu package",
+    );
   }
 }
 document.getElementById("ai-open").onclick = () => openAssistant();
@@ -174,24 +197,37 @@ async function send(test) {
     )
       throw Error();
   } catch {
-    status.textContent =
-      "需要完整 HTTPS 地址或本机回环 HTTP，不能含凭据或查询串";
+    status.textContent = tr(
+      "需要完整 HTTPS 地址或本机回环 HTTP，不能含凭据或查询串",
+      "Use HTTPS or loopback HTTP without credentials or query parameters",
+    );
+    endpoint.focus();
     return;
   }
   if (!model.value.trim() || (!test && !el("question").value.trim())) {
-    status.textContent = "请填写模型和问题";
+    status.textContent = tr("请填写模型和问题", "Enter a model and question");
+    (!model.value.trim() ? model : el("question")).focus();
     return;
   }
   const text = test ? "Reply with OK." : promptText();
   if (
     !confirm(
-      "向 " +
-        url.href +
-        " 发送" +
-        (test ? "测试请求（仅要求回复 OK）" : "预览中的文本") +
-        "？\n" +
-        (key.value ? "将携带 API Key。" : "未填写 API Key。") +
-        " 服务可能计费。",
+      tr(
+        "向 " +
+          url.href +
+          " 发送" +
+          (test ? "测试请求（仅要求回复 OK）" : "预览中的文本") +
+          "？\n" +
+          (key.value ? "将携带 API Key。" : "未填写 API Key。") +
+          " 服务可能计费。",
+        "Send " +
+          (test ? "an OK test" : "the reviewed text") +
+          " to " +
+          url.href +
+          "?\n" +
+          (key.value ? "API key included." : "No API key.") +
+          " Charges may apply.",
+      ),
     )
   )
     return;
@@ -203,8 +239,7 @@ async function send(test) {
   const controller = (active = new AbortController());
   const timer = setTimeout(() => controller.abort(), 95000);
   busy(true);
-  resetAnswer();
-  status.textContent = "等待回复…";
+  status.textContent = tr("等待回复…", "Waiting for response…");
   try {
     const res = await fetch("/api/ask", {
       method: "POST",
@@ -227,19 +262,41 @@ async function send(test) {
         429: "额度不足或请求过快",
         502: "连接、超时或上游响应异常",
       };
+      const english = {
+        400: "Check protocol, URL and model",
+        401: "Check API key",
+        403: "Check permissions",
+        404: "Check endpoint and model",
+        413: "Reduce context",
+        429: "Check quota or retry later",
+        502: "Check endpoint and response format",
+      };
       throw Error(
-        "HTTP " + res.status + " · " + (hint[res.status] || "请求失败"),
+        "HTTP " +
+          res.status +
+          " · " +
+          tr(
+            hint[res.status] || "请求失败",
+            english[res.status] || "Request failed",
+          ),
       );
     }
     const result = readText(await res.json(), kind);
     if (active !== controller) return;
     if (typeof result !== "string" || !result.trim())
-      throw Error("响应无文本，请核对协议");
-    resetAnswer(result);
-    status.textContent = test ? "连接成功" : "已收到回答";
+      throw Error(
+        tr("响应无文本，请核对协议", "Empty response, check protocol"),
+      );
+    if (!test) resetAnswer(result);
+    status.textContent = test
+      ? tr("连接成功", "Connected")
+      : tr("已收到回答", "Answer received");
+    if (!test) el("answer").scrollIntoView({ block: "nearest" });
   } catch (e) {
     if (active === controller)
-      status.textContent = controller.signal.aborted ? "等待超时" : e.message;
+      status.textContent = controller.signal.aborted
+        ? tr("等待超时", "Timed out")
+        : e.message;
   } finally {
     clearTimeout(timer);
     if (active === controller) {
@@ -253,9 +310,9 @@ el("test").onclick = () => send(true);
 el("copy").onclick = async () => {
   try {
     await navigator.clipboard.writeText(answer);
-    el("status").textContent = "已复制";
+    el("status").textContent = tr("已复制", "Copied");
   } catch {
-    el("status").textContent = "请手动复制";
+    el("status").textContent = tr("请手动复制", "Copy manually");
   }
 };
 el("preview").onclick = () => {
@@ -269,6 +326,9 @@ el("preview").onclick = () => {
     window.techabj.preview(plan);
     dialog.close();
   } catch {
-    el("status").textContent = "无法预览，请检查 JSON、模型和修订号";
+    el("status").textContent = tr(
+      "无法预览，请检查 JSON、模型和修订号",
+      "Check JSON, model and revision",
+    );
   }
 };

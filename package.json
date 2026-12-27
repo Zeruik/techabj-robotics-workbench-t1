@@ -1,6 +1,6 @@
 {
   "name": "urdf-workbench",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "description": "A local web workbench to inspect, configure, validate, and export URDF robot models.",
   "type": "module",

@@ -105,6 +105,34 @@
   overflow-wrap: anywhere;
 }
 #ai-open {
+  width: 100%;
   color: var(--green);
   margin-bottom: 5px;
+}
+#t1-ai header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+#t1-ai label {
+  min-width: 0;
+}
+#t1-ai pre {
+  line-height: 1.65;
+}
+@media (max-width: 640px) {
+  #t1-ai fieldset {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #t1-ai section {
+    padding: 12px;
+  }
+  #t1-ai header {
+    gap: 6px;
+    padding: 8px;
+  }
+  #t1-ai #ai-system {
+    order: 3;
+    width: 100%;
+  }
 }

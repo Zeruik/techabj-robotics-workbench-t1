@@ -1973,7 +1973,18 @@ body.light-mode .integration-output textarea {
   padding-block: 8px;
 }
 .topbar-center {
-  min-width: 0;
+  min-width: min(235px, 100%);
+  overflow: hidden;
+}
+.topbar-center > :not(#model-name) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+@media (min-width: 851px) and (max-width: 1450px) {
+  .brand b { display: none; }
+  .brand { min-width: 0; }
+  .topbar { gap: 7px 10px; }
+  .topbar-actions { gap: 5px; }
 }
 #model-name {
   overflow: hidden;
