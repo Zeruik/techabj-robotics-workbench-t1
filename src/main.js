@@ -21,7 +21,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
-import { setupRosPanel } from "./ros-panel.js";
+import { setupRosPanel, unitreeNotices } from "./ros-panel.js";
 import { openDraft } from "./draft-panel.js";
 import { openLab } from "./ros-lab.js";
 import { renderScale } from "./core/render-scale.js";
@@ -2428,7 +2428,9 @@ async function saveProject() {
     const zip = await packProject(configSnapshot(), meshFiles);
     download("techabj-t1.urdfw", zip, "application/zip");
     dirty = false;
-    toast(tr("工程与网格已保存", "Project and meshes saved"));
+    const message = tr("工程与网格已打包，请检查下载", "Project packaged. Check your downloads.");
+    setStatus(message);
+    toast(message);
   } catch (error) {
     setStatus(`错误：${error.message}`);
   } finally {
@@ -2569,9 +2571,22 @@ async function loadGo2() {
       "thigh_mirror.dae",
       "thigh.dae",
     ];
-    const files = meshNames.map((name) => ({
-      relativePath: `go2_description/dae/${name}`,
-      url: `/robots/unitree-go2/dae/${name}`,
+    // Retain loaded assets like an imported project, even if the launcher exits.
+    const meshes = await readModelFile(async () => {
+      const [assets] = await Promise.all([
+        Promise.all(meshNames.map(async (name) => {
+          const response = await fetch("/robots/unitree-go2/dae/" + name);
+          if (!response.ok) throw Error(name + " HTTP " + response.status);
+          return new File([await response.blob()], name);
+        })),
+        unitreeNotices(),
+      ]);
+      return assets;
+    });
+    const files = meshes.map((file) => ({
+      relativePath: `go2_description/dae/${file.name}`,
+      file,
+      url: URL.createObjectURL(file),
     }));
     await loadRobot(xml, "Unitree Go2 · 官方描述", files, true, false, {
       unitree: true,

@@ -8,6 +8,14 @@ async function notice(file) {
   return response.text();
 }
 
+let cachedNotices;
+export async function unitreeNotices() {
+  if (!cachedNotices) {
+    const [license, source] = await Promise.all([notice("LICENSE"), notice("SOURCE.md")]);
+    cachedNotices = { license, source };
+  }
+  return cachedNotices;
+}
 const $ = (id) => document.getElementById(id);
 const labels = {
   title: ["配置检查与 ROS 2 导出", "Configuration review & ROS 2 export"],
@@ -311,12 +319,7 @@ export function setupRosPanel({
         files: s.files,
         name: selected,
         report: summary,
-        notices: s.unitree
-          ? {
-              license: await notice("LICENSE"),
-              source: await notice("SOURCE.md"),
-            }
-          : {},
+        notices: s.unitree ? await unitreeNotices() : {},
         serialize: (el) => new XMLSerializer().serializeToString(el),
         readAsset: async (file) => {
           const data = file.file || (await fetch(file.url));

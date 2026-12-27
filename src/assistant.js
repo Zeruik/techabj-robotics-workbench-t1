@@ -260,6 +260,7 @@ async function send(test) {
         404: "检查完整地址和模型",
         413: "请减少上下文",
         429: "额度不足或请求过快",
+        500: "推理服务出错，本地模型请检查可用内存和上下文长度",
         502: "连接、超时或上游响应异常",
       };
       const english = {
@@ -269,6 +270,7 @@ async function send(test) {
         404: "Check endpoint and model",
         413: "Reduce context",
         429: "Check quota or retry later",
+        500: "Inference failed. For local models check memory and context length",
         502: "Check endpoint and response format",
       };
       throw Error(
@@ -296,7 +298,9 @@ async function send(test) {
     if (active === controller)
       status.textContent = controller.signal.aborted
         ? tr("等待超时", "Timed out")
-        : e.message;
+        : e instanceof TypeError
+          ? tr("未连接到工作台，请检查启动器或浏览器离线状态", "Check the launcher and browser offline mode")
+          : e.message;
   } finally {
     clearTimeout(timer);
     if (active === controller) {

@@ -2,6 +2,35 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import assert from "node:assert/strict";
 import { expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { unzipSync } from "fflate";
+
+async function offlineExports(page) {
+  const ctx = page.context();
+  await ctx.setOffline(true);
+  try {
+    for (const button of ["#save-project", "#ros-download"]) {
+      if (button === "#ros-download") await page.locator("#ros-open").click();
+      const pending = page.waitForEvent("download", { timeout: 60000 });
+      await page.locator(button).click();
+      const downloaded = await pending;
+      const files = unzipSync(readFileSync(await downloaded.path()));
+      const paths = Object.keys(files);
+      assert.equal(
+        paths.filter((path) => path.endsWith(".dae") && files[path].length > 0)
+          .length,
+        7,
+      );
+      if (button === "#ros-download") {
+        assert.ok(files["go2_description/LICENSE"]?.length);
+        await page.locator("#ros-close").click();
+      } else assert.ok(files["project.json"]?.length);
+    }
+  } finally {
+    await ctx.setOffline(false);
+  }
+  console.log("Go2 offline save and ROS 2 export passed");
+}
 
 export async function testAI(page, platform) {
   const seen = [];
@@ -146,6 +175,7 @@ export async function testAI(page, platform) {
     await page.locator("#language-toggle").click();
     await page.locator("#theme-toggle").click();
     await page.setViewportSize(viewport);
+    await offlineExports(page);
     console.log(
       platform,
       "AI protocols, privacy, redirect and origin guards passed",
