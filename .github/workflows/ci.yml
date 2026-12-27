@@ -123,6 +123,27 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  compare-packages:
+    needs: [windows, ubuntu]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-portable
+          path: .release/windows
+      - uses: actions/download-artifact@v8
+        with:
+          name: ubuntu-deb
+          path: .release/linux
+      - run: |
+          (cd .release/windows && sha256sum -c SHA256SUMS.txt)
+          (cd .release/linux && sha256sum -c SHA256SUMS-linux.txt)
+          python3 scripts/compare-packages.py .release/windows/*.zip .release/linux/*.deb
+
   ros2:
     needs: [windows, ubuntu]
     strategy:

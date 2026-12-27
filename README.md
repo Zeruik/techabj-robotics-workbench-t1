@@ -133,7 +133,7 @@ ros2 launch go2_description display.launch.py
 
 ## 源码开发
 
-源码版使用 Node.js 22.12+、npm 和 Python 3.10+。在仓库根目录执行 `npm ci`，然后执行 `python run.py start`。也可使用 `启动.bat` 和 `关闭.bat`。用 `python run.py status` 查询状态，`python run.py stop` 停止。开发服务默认使用 `http://127.0.0.1:5173/`，日志放在被忽略的 `.runtime/` 下。请通过启动器打开网页。
+源码版使用 Node.js 22.12+、npm 和 Python 3.10+。在仓库根目录执行 `npm ci`，然后执行 `python run.py start`。也可使用 `启动.bat` 和 `关闭.bat`。用 `python run.py status` 查询状态，`python run.py stop` 停止。开发服务默认使用 `http://127.0.0.1:5173/`，日志放在被忽略的 `.runtime/` 下。开发服务只扫描当前页面入口，不提供打包目录、测试输出和启动器状态文件。请通过启动器打开网页。
 
 ```powershell
 npm ci

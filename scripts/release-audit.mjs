@@ -17,6 +17,7 @@ import { crc32, inflateSync } from "node:zlib";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const rootFiles = new Set([
   ".gitignore",
+  ".gitattributes",
   "package.json",
   "package-lock.json",
   "index.html",

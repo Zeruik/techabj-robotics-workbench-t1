@@ -1,5 +1,16 @@
 import { readFileSync } from "node:fs";
-import { defineConfig } from "vite";
+import { fileURLToPath } from "node:url";
+import { defineConfig, normalizePath } from "vite";
+
+const project = normalizePath(fileURLToPath(new URL(".", import.meta.url)));
+const generated = [
+  ".runtime",
+  ".release",
+  "playwright-report",
+  "validation-fixtures",
+  "coverage",
+  "dist",
+].map((folder) => project + folder + "/**");
 
 // An existing Go2 project may be opened from a blank tab after the local
 // launcher has closed. Ship its original notices in the application module.
@@ -16,7 +27,19 @@ export default defineConfig({
       source: notice("SOURCE.md"),
     }),
   },
-  server: { host: "127.0.0.1", strictPort: true },
+  // Staged releases contain copies of index.html, sometimes entire worktrees.
+  // Only scan the live app. Keep Vite's default deny list and serve a narrow
+  // set of project files, excluding logs, launcher state and local exports.
+  optimizeDeps: { entries: ["index.html"] },
+  server: {
+    host: "127.0.0.1",
+    strictPort: true,
+    watch: { ignored: generated },
+    fs: {
+      strict: true,
+      allow: ["index.html", "src", "public", "package.json", "node_modules/.vite"],
+    },
+  },
   preview: { host: "127.0.0.1", strictPort: true },
   build: {
     rolldownOptions: {

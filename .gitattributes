@@ -1,0 +1,14 @@
+# Keep packaged web files and notices byte-identical across Git clients.
+# Preserve upstream assets including existing CRLF and mixed line endings.
+public/** -text
+public/brand/*.svg text eol=lf
+public/brand/*.png binary
+docs/*.png binary
+docs/licenses/*.txt text eol=lf
+docs/portable.txt text eol=lf
+/LICENSE text eol=lf
+/index.html text eol=lf
+/package.json text eol=lf
+/package-lock.json text eol=lf
+/vite.config.js text eol=lf
+/.gitattributes text eol=lf
