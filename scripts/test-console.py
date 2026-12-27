@@ -5,6 +5,7 @@ import runpy
 import select
 import socket
 import tkinter as tk
+import tempfile
 from unittest.mock import patch
 
 app = runpy.run_path("/usr/bin/techabj-debug")
@@ -20,6 +21,8 @@ for ident, data in [("800", b""), ("123", bytes(9))]:
         pass
 assert io.modem_summary("modem.generic.imei : 123\nmodem.generic.signal-quality.value : 73") == "信号 % 73"
 root = tk.Tk()
+home = tempfile.TemporaryDirectory()
+os.environ["HOME"] = home.name
 gui = app["Console"](root)
 root.update()
 master, slave = pty.openpty()
@@ -28,6 +31,15 @@ gui.connect()
 os.write(master, b"\xaa\xbb")
 gui.receive()
 assert "AA BB" in gui.log.get("1.0", "end")
+connected = gui.bus
+gui.armed.set(True)
+gui.lang.invoke()
+assert "Device Console" in root.title() and gui.toggle.cget("text") == "Disconnect"
+assert gui.bus is connected and not gui.armed.get()
+assert gui.pref.read_bytes() == b"en" and "AA BB" in gui.log.get("1.0", "end")
+gui.lang.invoke()
+assert "设备调试台" in root.title() and gui.toggle.cget("text") == "断开"
+assert gui.pref.read_bytes() == b"zh" and gui.bus is connected
 gui.data.set("01 03 00 00 00 0a")
 gui.check.set(True)
 gui.transmit()
@@ -66,4 +78,5 @@ with patch("tkinter.messagebox.askyesno", return_value=True):
         gui.transmit()
         assert io.describe(two.recv(16)) == "123  FE DC"
         gui.close()
+home.cleanup()
 print("GUI, UART, Modbus CRC, CAN codec, GPS privacy and modem summary passed")

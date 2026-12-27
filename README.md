@@ -1,9 +1,11 @@
-# TECHABJ Robotics Workbench T1
+# <img src="public/brand/techabj-mark.svg" width="48" alt="T1"> TECHABJ T1 Robotics Workbench
 
-**本地 3D 机器人工作台 · T1 v1.6.2**
+**界面语言 / Language** · 工作台顶部点 **English** 或 **中文** 即可切换。Linux 设备调试台右上角可单独切换，串口连接保持不变。Select **English** or **中文** in the top bar. The Linux device console has its own language switch. [English preview](docs/workbench-en.png)
+
+**本地 3D 机器人工作台 · T1 v1.7.0**
 打开 URDF 或一组 STL，配置关节和惯量，检查自碰撞，再把模型、网格和当前姿态一起带到 ROS 2。作者为 TechABJ（哔哩哔哩「理工阿白菌」）。
 
-[**下载 Windows x64 免安装版**](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.6.2/TECHABJ-T1-v1.6.2-windows-x64.zip) · [SHA-256 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.6.2/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
+[**下载 Windows x64 免安装版**](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.7.0/TECHABJ-T1-v1.7.0-windows-x64.zip) · [SHA-256 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.7.0/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
 
 ![工作台载入宇树 Go2 并自动扫描关节和四足末端](docs/workbench.png)
 
@@ -15,14 +17,14 @@
 
 ## Ubuntu 22.04 安装
 
-**设备调试台** · 安装后从应用菜单打开 TECHABJ 设备调试台，或执行 `techabj-debug`。支持 4G 状态、GPS、RS-485/UART、经典 CAN。[接入与调试说明](docs/sensors.md#设备调试台)
+**设备调试台** · 安装后从应用菜单打开 TECHABJ T1 设备调试台，或执行 `techabj-debug`。支持 4G 状态、GPS、RS-485/UART、经典 CAN。[接入与调试说明](docs/sensors.md#设备调试台)
 
 **[五路 IMU、双 ESP32、K230 视频和电机反馈接入教程](docs/sensors.md)** · 安装后运行 `techabj-ros doctor` 检查环境，`techabj-ros setup` 安装 ROS 2，`techabj-ros configure` 选择设备，`techabj-ros start` 接收数据。
 
-下载 [工作台安装包](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.6.2/techabj-t1_1.6.2-1_all.deb) 和 [Linux 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.6.2/SHA256SUMS-linux.txt)，在下载目录打开终端，校验通过后安装。
+下载 [工作台安装包](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.7.0/techabj-t1_1.7.0-1_all.deb) 和 [Linux 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.7.0/SHA256SUMS-linux.txt)，在下载目录打开终端，校验通过后安装。
 
 ```bash
-sha256sum -c SHA256SUMS-linux.txt && sudo apt install ./techabj-t1_1.6.2-1_all.deb
+sha256sum -c SHA256SUMS-linux.txt && sudo apt install ./techabj-t1_1.7.0-1_all.deb
 techabj-t1
 ```
 
@@ -42,7 +44,7 @@ techabj-t1
 
 ## Windows 解压即用
 
-1. 下载 `TECHABJ-T1-v1.6.2-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
+1. 下载 `TECHABJ-T1-v1.7.0-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
 2. 双击解压目录内的 **TECHABJ-T1.exe**。控制窗口会显示本机网址，默认浏览器会打开工作台。首次进入可直接用内置宇树 Go2 试跑。
 3. 使用中保留控制窗口。完成后先点 **保存工程** 下载 `.urdfw`，再点 **停止并退出** 或关闭控制窗口。仅关闭浏览器标签页时服务仍在运行。
 
@@ -51,10 +53,10 @@ techabj-t1
 本版 EXE 未做代码签名，Windows 可能提示未知发布者。请从本仓库的 Releases 下载，解压前可在下载目录用 PowerShell 算出 SHA-256，与上面的校验文件逐字对照。校验不符请勿运行。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\TECHABJ-T1-v1.6.2-windows-x64.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\TECHABJ-T1-v1.7.0-windows-x64.zip
 ```
 
-**Windows quick start** — Extract the portable ZIP, double-click `TECHABJ-T1.exe` and keep its window open. Click **EN** for English. Save your project before closing the launcher. The offline workbench uses the default WebGL 2 browser. ROS 2 is needed only on the system where you build the exported package.
+**Windows quick start** — Extract the portable ZIP, double-click `TECHABJ-T1.exe` and keep its window open. Click **English** for English. Save your project before closing the launcher. The offline workbench uses the default WebGL 2 browser. ROS 2 is needed only on the system where you build the exported package.
 
 ## 从工作台到 ROS 2
 

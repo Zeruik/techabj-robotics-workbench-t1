@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -I
 import queue
+from pathlib import Path
 import sys
 import threading
 import time
@@ -12,6 +13,21 @@ from serial.tools.list_ports import comports
 
 sys.path.insert(0, "/usr/share/techabj-t1")
 import t1_io as io
+
+EN = {
+    "设备调试台": "Device Console", "检查 4G": "Check 4G", "扫描": "Scan",
+    "连接": "Connect", "断开": "Disconnect", "显示位置": "Show location",
+    "清空": "Clear", "扩展帧": "Extended ID", "串口追加 Modbus CRC": "Append Modbus CRC",
+    "允许单次发送": "Allow one send", "单次发送": "Send once", "未连接": "Not connected",
+    "已断开": "Disconnected", "监听中 · 默认禁止发送": "Listening · TX locked",
+    "帧": "frames", "字节": "bytes", "请连接并允许单次发送，GPS 仅接收": "Connect and enable one send. GPS is receive-only.",
+    "请输入 1–254 字节 HEX": "Enter 1–254 HEX bytes", "确认发送至 ": "Send to ",
+    "发送不完整": "Incomplete transmission", "已定位": "Fix", "未定位": "No fix",
+    "GGA 无效": "Invalid GGA", "CAN ID 或长度超出范围": "Invalid CAN ID or length",
+    "请选择已启用的 SocketCAN 接口": "Select an active SocketCAN interface",
+    "未发现蜂窝设备": "No modem found", "需要安装 modemmanager": "Install modemmanager",
+    "请检查 ModemManager 服务和权限": "Check ModemManager and permissions",
+}
 
 
 class Console:
@@ -30,6 +46,9 @@ class Console:
         self.armed = tk.BooleanVar()
         self.location = tk.BooleanVar()
         self.status = tk.StringVar(value="未连接")
+        self.pref = Path.home() / ".config/techabj-t1/console-language"
+        self.english = False
+        self.raw_cell = "4G / LTE"
         self.cell = tk.StringVar(value="4G / LTE")
         root.title("TECHABJ T1   /   设备调试台")
         root.geometry("940x580")
@@ -52,6 +71,8 @@ class Console:
             return item
 
         top = row()
+        self.lang = ttk.Button(top, text="English", command=self.switch_language)
+        self.lang.pack(side="right")
         self.refresh = button(top, "检查 4G", self.probe)
         ttk.Label(top, textvariable=self.cell).pack(side="left", padx=10)
         bar = row()
@@ -79,10 +100,45 @@ class Console:
         ttk.Label(bar, text="HEX").pack(side="left")
         ttk.Entry(bar, textvariable=self.data).pack(side="left", fill="x", expand=True, padx=10)
         button(bar, "单次发送", self.transmit)
+        self.labels = [(w, w.cget("text")) for bar in root.winfo_children()
+                       for w in bar.winfo_children() if isinstance(w, (ttk.Button, ttk.Checkbutton))
+                       and w not in (self.lang, self.toggle)]
+        try:
+            if self.pref.read_bytes() == b"en":
+                self.switch_language(False)
+        except OSError:
+            pass
         self.scan()
         self.probe()
         root.after(30, self.tick)
         root.protocol("WM_DELETE_WINDOW", self.close)
+
+    def tr(self, text):
+        return EN.get(text, text) if self.english else text
+
+    def update_cell(self):
+        value = self.tr(self.raw_cell)
+        if self.english:
+            for zh, en in [("状态", "State"), ("注册", "Registration"), ("信号", "Signal"), ("网络", "Network")]:
+                value = value.replace(zh, en)
+        self.cell.set(value)
+
+    def switch_language(self, save=True):
+        self.english = not self.english
+        self.root.title("TECHABJ T1   /   " + self.tr("设备调试台"))
+        self.lang.configure(text="中文" if self.english else "English")
+        for widget, label in self.labels:
+            widget.configure(text=self.tr(label))
+        self.toggle.configure(text=self.tr("连接" if self.bus is None else "断开"))
+        self.armed.set(False)
+        self.status.set(self.tr("未连接" if self.bus is None else "监听中 · 默认禁止发送"))
+        self.update_cell()
+        if save:
+            try:
+                self.pref.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                self.pref.write_bytes(b"en" if self.english else b"zh")
+            except OSError:
+                self.status.set("Cannot save language / 语言偏好保存失败")
 
     def scan(self, event=None):
         self.can = self.mode.get() == "SocketCAN"
@@ -114,8 +170,8 @@ class Console:
         if self.bus is not None:
             self.bus.close()
             self.bus = None
-            self.toggle.configure(text="连接")
-            self.status.set("已断开")
+            self.toggle.configure(text=self.tr("连接"))
+            self.status.set(self.tr("已断开"))
             self.selector.configure(state="readonly")
             self.port.configure(state="normal")
             self.rescan.configure(state="normal")
@@ -131,14 +187,14 @@ class Console:
                 self.bus = serial.Serial(name, int(self.baud.get()), parity=fmt[1], stopbits=int(fmt[2]),
                                          timeout=0, write_timeout=0.4, exclusive=True)
         except (OSError, ValueError) as exc:
-            self.status.set(str(exc))
+            self.status.set(self.tr(str(exc)))
             return
         self.pending = b""
         self.rx = self.tx = 0
         for widget in (self.selector, self.port, self.rate, self.format, self.rescan):
             widget.configure(state="disabled")
-        self.toggle.configure(text="断开")
-        self.status.set("监听中 · 默认禁止发送")
+        self.toggle.configure(text=self.tr("断开"))
+        self.status.set(self.tr("监听中 · 默认禁止发送"))
 
     def append(self, text):
         self.log.configure(state="normal")
@@ -147,32 +203,32 @@ class Console:
             self.log.delete("1.0", "101.0")
         self.log.see("end")
         self.log.configure(state="disabled")
-        self.status.set(f"RX {self.rx}  TX {self.tx}  " + ("帧" if self.can else "字节"))
+        self.status.set(f"RX {self.rx}  TX {self.tx}  " + self.tr("帧" if self.can else "字节"))
 
     def transmit(self):
         allowed = self.armed.get()
         self.armed.set(False)
         if self.bus is None or self.gps or not allowed:
-            self.status.set("请连接并允许单次发送，GPS 仅接收")
+            self.status.set(self.tr("请连接并允许单次发送，GPS 仅接收"))
             return
         try:
             data = bytes.fromhex(self.data.get())
             if not data or len(data) > 254:
-                raise ValueError("请输入 1–254 字节 HEX")
+                raise ValueError(self.tr("请输入 1–254 字节 HEX"))
             if self.can:
                 data = io.can_frame(self.ident.get(), data, self.ext.get())
             elif self.check.get():
                 data += io.crc(data)
             label = io.describe(data) if self.can else data.hex(" ").upper()
-            if not messagebox.askyesno("确认发送至 " + self.device.get(), label):
+            if not messagebox.askyesno(self.tr("确认发送至 ") + self.device.get(), label):
                 return
             count = self.bus.send(data) if self.can else self.bus.write(data)
             if count != len(data):
-                raise OSError("发送不完整")
+                raise OSError(self.tr("发送不完整"))
             self.tx += 1 if self.can else count
             self.append("TX  " + label)
         except (ValueError, OSError, AttributeError) as exc:
-            self.status.set(str(exc))
+            self.status.set(self.tr(str(exc)))
 
     def receive(self):
         if self.can:
@@ -198,23 +254,24 @@ class Console:
                 continue
             try:
                 fix = io.gga(line.decode("ascii"))
-                text = "已定位" if fix else "未定位"
+                text = self.tr("已定位" if fix else "未定位")
                 if fix and self.location.get():
                     text += "  %.6f, %.6f   %.1f m" % fix
                 self.append(text)
             except ValueError:
-                self.append("GGA 无效")
+                self.append(self.tr("GGA 无效"))
 
     def tick(self):
         if not self.results.empty():
-            self.cell.set(self.results.get())
+            self.raw_cell = self.results.get()
+            self.update_cell()
             self.refresh.configure(state="normal")
         if self.bus is not None:
             try:
                 self.receive()
             except (OSError, ValueError) as exc:
                 self.connect()
-                self.status.set(str(exc))
+                self.status.set(self.tr(str(exc)))
         self.root.after(30, self.tick)
 
     def close(self):

@@ -13,8 +13,8 @@ out.mkdir(parents=True, exist_ok=True)
 deb = out / f"techabj-t1_{version}-1_all.deb"
 desktop = """[Desktop Entry]
 Type=Application
-Name=TECHABJ Robotics Workbench T1
-Name[zh_CN]=TECHABJ 机器人工作台 T1
+Name=TECHABJ T1 Robotics Workbench
+Name[zh_CN]=TECHABJ T1 机器人工作台
 Exec=techabj-t1
 Icon=techabj-t1
 Terminal=true
@@ -78,8 +78,8 @@ with tempfile.TemporaryDirectory() as tmp:
     write("usr/share/techabj-t1/t1_io.py", Path("scripts/t1_io.py").read_text())
     write("usr/share/applications/techabj-debug.desktop", """[Desktop Entry]
 Type=Application
-Name=TECHABJ Device Console
-Name[zh_CN]=TECHABJ 设备调试台
+Name=TECHABJ T1 Device Console
+Name[zh_CN]=TECHABJ T1 设备调试台
 Exec=techabj-debug
 Icon=techabj-t1
 Categories=Development;Science;

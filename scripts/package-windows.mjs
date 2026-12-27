@@ -116,7 +116,7 @@ try {
   for (const [i, size] of sizes.entries()) {
     await page.setViewportSize({ width: size, height: size });
     await page.setContent(
-      "<style>body{margin:0;background:#0a0e13;border-radius:50%}svg{display:block;width:100%}</style>" +
+      "<style>body{margin:0}svg{display:block;width:100%}</style>" +
         read("public/brand/techabj-mark.svg"),
     );
     const image = await page.screenshot({ omitBackground: true });
@@ -149,8 +149,8 @@ write(
     'BLOCK "040904b0"',
     "BEGIN",
     'VALUE "CompanyName", "TechABJ"',
-    'VALUE "ProductName", "TECHABJ Robotics Workbench T1"',
-    'VALUE "FileDescription", "TECHABJ Robotics Workbench T1 Portable"',
+    'VALUE "ProductName", "TECHABJ T1 Robotics Workbench"',
+    'VALUE "FileDescription", "TECHABJ T1 Robotics Workbench Portable"',
     'VALUE "FileVersion", "' + version + '"',
     'VALUE "ProductVersion", "' + version + '"',
     'VALUE "LegalCopyright", "Copyright (c) 2026 TechABJ"',

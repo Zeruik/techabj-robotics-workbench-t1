@@ -685,6 +685,12 @@ button {
 .scan-results-wrap.hidden {
   display: none;
 }
+body.light-mode .scan-results,
+body.light-mode .export-card-title,
+body.light-mode .validation-summary,
+body.light-mode .integration-note {
+  color: #334e60;
+}
 button:disabled {
   opacity: 0.55;
   cursor: wait;

@@ -160,6 +160,11 @@ export async function testAI(page, platform) {
     await page.setViewportSize({ width: 1200, height: 660 });
     await page.locator("#theme-toggle").click();
     await page.locator("#language-toggle").click();
+    await expect(page).toHaveTitle("TECHABJ T1 Robotics Workbench");
+    await expect(page.locator("#save-project")).toHaveText("Save project");
+    await expect(page.locator("#scan-results")).not.toContainText("载入姿态");
+    await expect(page.locator("#integration-status")).toContainText("Automatic configuration");
+    await expect(page.locator("#language-toggle")).toHaveText("中文");
     await ui("open").click();
     await expect(ui("send")).toHaveText("Send");
     await ui("url").fill("http://invalid.example");
@@ -173,6 +178,7 @@ export async function testAI(page, platform) {
     await page.keyboard.press("Escape");
     await expect(page.locator("#t1-ai")).toBeHidden();
     await page.locator("#language-toggle").click();
+    await expect(page).toHaveTitle("TECHABJ T1 机器人工作台");
     await page.locator("#theme-toggle").click();
     await page.setViewportSize(viewport);
     await offlineExports(page);

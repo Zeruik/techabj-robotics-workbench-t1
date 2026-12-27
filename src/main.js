@@ -440,7 +440,7 @@ async function loadRobot(
     updateValidation();
     frameModel();
     $("drop-hint").classList.add("hidden");
-    $("model-name").textContent = name;
+    $("model-name").textContent = name === "Unitree Go2 · 官方描述" ? tr(name, "Unitree Go2 · official model") : name;
     $("robot-label").textContent =
       doc.documentElement.getAttribute("name") || name;
     $("robot-summary").textContent =
@@ -1929,8 +1929,8 @@ function openInfo(kind) {
       ? `<p>Open a URDF file, or choose a folder containing the URDF and its mesh assets. The workbench can also load the included Unitree Go2 model. Imported files stay in this browser session.</p><ol><li><strong>Inspect the model.</strong> The left tree lists each Link and Joint. Click a Link in the tree or viewport to select it. Use its eye button to hide or show only that part.</li><li><strong>Configure a joint.</strong> Click a movable Joint in the tree, then use its slider or drag the robot in the viewport. Each URDF revolute joint has one rotation axis; the colored XYZ marker shows the selected joint frame. Multi-axis motion comes from a chain of joints.</li><li><strong>Check collision behavior.</strong> Collision geometry is read from each Link's URDF collision elements. Connected and fixed rigid parts are excluded as intended assemblies. With Collision Stop enabled, an intersecting pose is rejected, the last safe angle is restored, and the event appears in the expandable error log.</li><li><strong>Read automatic analysis.</strong> Scan Joint Safety Ranges samples each movable joint across its URDF limits while holding the other joints at their current pose. Scan End-Effector XYZ + Orientation samples joint-space poses and reports X, Y, Z, Roll, Pitch, and Yaw envelopes.</li><li><strong>Review or undo changes.</strong> Ctrl+Z undoes and Ctrl+Y redoes. The bottom configuration steps are snapshots; click a step to restore that pose. The start marker is the model's loaded pose.</li><li><strong>Edit source.</strong> Open URDF Source, edit the XML, then choose Apply &amp; Preview. Back to 3D View returns to the viewport while keeping unapplied edits in the editor.</li><li><strong>Export.</strong> Export Model downloads the URDF. Export Current Pose JSON saves joint values separately, because URDF does not store the current pose.</li><li><strong>Personalize the workspace.</strong> Use the top-right controls to switch light/dark theme and Chinese/English. About lists the TechABJ creator credit and model licenses. T1 is the first product generation.</li></ol><p class="dialog-note">Safety ranges and the six-axis workspace are discrete estimates. They do not prove collision-free motion between samples or inverse-kinematics reachability for every target pose.</p>`
       : `<p>打开 URDF 文件，或选择同时包含 URDF 与网格资源的文件夹。也可以载入内置的宇树 Go2 描述。导入的文件只在当前浏览器会话中处理。</p><ol><li><strong>查看模型。</strong>左侧结构树列出 Link 和 Joint。点击树中的 Link 或三维模型上的零件即可选中；用对应的小眼睛只隐藏或显示这个零件。</li><li><strong>配置关节。</strong>点击结构树中的可动 Joint，再拖动滑块或在视口中拖动机器人。URDF 的每个转动关节只有一条旋转轴；彩色 XYZ 标记显示选中关节坐标系。多轴运动由多个关节串联完成。</li><li><strong>检查干涉。</strong>碰撞几何从每个 Link 的 URDF collision 元素读取。直接相连的零件和固定连接形成的刚性组件会作为装配整体排除。开启“干涉停测”后，发生相交的姿态会被拒绝并恢复到上个安全角度，事件会记录在可展开的错误日志中。</li><li><strong>理解扫描结果。</strong>“扫描全部安全范围”在当前其他关节姿态不变的条件下，逐个扫描每个可动关节的 URDF 限位。“扫描末端 XYZ + 姿态”对关节空间姿态采样，给出 X、Y、Z、Roll、Pitch、Yaw 六个方向的包络。</li><li><strong>复查或撤销。</strong>Ctrl+Z 撤销，Ctrl+Y 重做。底部配置步骤是姿态快照；点击某一步可恢复该状态。起点代表模型载入时的姿态。</li><li><strong>编辑源码。</strong>打开“URDF 源码”后修改 XML，再点“应用并预览”。“返回三维视图”会回到视口，同时保留尚未应用的源码修改。</li><li><strong>导出。</strong>“导出模型”下载 URDF；“导出当前姿态 JSON”单独保存关节角度，因为 URDF 文件本身不保存当前姿态。</li><li><strong>调整界面。</strong>右上角可切换浅色/深色主题和中/英文。关于页面介绍 TechABJ 创作者署名与模型许可。T1 是第一代产品版本。</li></ol><p class="dialog-note">关节安全范围和六维空间是离散采样估算，不代表采样点之间一定无干涉，也不证明任意目标姿态都能通过逆运动学达到。</p>`
     : language === "en"
-      ? '<p><strong>TECHABJ Robotics Workbench T1</strong> is the first product generation: a local tool for configuring, viewing, and checking robot descriptions, created by 理工阿白菌.</p><p>Creator / Bilibili: <strong>理工阿白菌</strong> (TechABJ)</p><p>Copyright © 2026 TechABJ. Project code: MIT License. The built-in Unitree Go2 model has its own license and source notice in the model directory.</p><p class="dialog-note">The app runs locally. Imported robot models are not sent to a server.</p>'
-      : '<p><strong>TECHABJ Robotics Workbench T1</strong> 是第一代产品，由理工阿白菌制作，提供本地机器人描述配置、可视化和安全范围检查。</p><p>作者 / Bilibili：<strong>理工阿白菌</strong>（TechABJ）</p><p>版权所有 © 2026 TechABJ。项目代码使用 MIT License。内置 Unitree Go2 模型及其独立许可与来源见模型目录说明。</p><p class="dialog-note">本地运行，不会把你导入的机器人模型发送到服务器。</p>';
+      ? '<p><strong>TECHABJ T1 Robotics Workbench</strong> is the first product generation: a local tool for configuring, viewing, and checking robot descriptions, created by 理工阿白菌.</p><p>Creator / Bilibili: <strong>理工阿白菌</strong> (TechABJ)</p><p>Copyright © 2026 TechABJ. Project code: MIT License. The built-in Unitree Go2 model has its own license and source notice in the model directory.</p><p class="dialog-note">Offline by default. AI requests can include model parameters after confirmation.</p>'
+      : '<p><strong>TECHABJ T1 机器人工作台</strong> 是第一代产品，由理工阿白菌制作，提供本地机器人描述配置、可视化和安全范围检查。</p><p>作者 / Bilibili：<strong>理工阿白菌</strong>（TechABJ）</p><p>版权所有 © 2026 TechABJ。项目代码使用 MIT License。内置 Unitree Go2 模型及其独立许可与来源见模型目录说明。</p><p class="dialog-note">默认本地运行。确认发送 AI 请求时可附带模型参数。</p>';
   if (isHelp)
     $("info-content").insertAdjacentHTML(
       "afterbegin",
@@ -3062,6 +3062,25 @@ const dictionary = {
   "仅手动请求。检查目标地址，外部服务可能计费。模型参数含名称、尺寸等，不含网格文件。请勿粘贴密钥、定位或个人信息。": "Check the destination before sending. Charges may apply. Model data includes names and dimensions but no mesh files. Omit credentials, locations and personal data.",
   "查找零件或关节": "Find a link or joint",
   "输入名称筛选": "Filter by name",
+  打开工程: "Open project",
+  保存工程: "Save project",
+  分析末端: "Tool frame",
+  "STL 单位": "STL units",
+  "WebGL 视图": "WebGL view",
+  自动配置安全范围: "Auto-configured ranges",
+  逐关节安全范围: "Joint ranges",
+  包含载入姿态: "includes initial pose",
+  未找到包含载入姿态的安全区: "no valid interval around initial pose",
+  无安全采样点: "no valid samples",
+  末端六维空间包络: "End-effector workspace",
+  "末端 Link": "Tool link",
+  "低差异关节空间采样包络；不表示包络内每个目标都可达。": "Sampled envelope only. Some targets inside may be unreachable.",
+  "首个干涉对": "First contact",
+  "报告中的末端数量": "Tool frames in report",
+  "为零质量固定坐标系；动力学导出时需与父刚体合并": "is a massless fixed frame. Merge with its parent for dynamics.",
+  "总质量分配（按封闭网格体积比例）": "Allocate mass by closed mesh volume",
+  "应用候选关节范围": "Apply candidate joint ranges",
+  "工程与网格已打包，请检查下载": "Project packaged. Check your downloads.",
 };
 const dictionaryEntries = Object.entries(dictionary).sort(
     (a, b) => b[0].length - a[0].length,
@@ -3070,7 +3089,10 @@ const dictionaryEntries = Object.entries(dictionary).sort(
   attributeState = new WeakMap();
 function translateText(source) {
   if (language !== "en") return source;
-  let result = source;
+  let result = source
+    .replace(/自动扫描完成：应用 (\d+) 个候选关节范围；请复核 URDF/g, "Scan completed. Applied $1 ranges. Review the URDF.")
+    .replace(/每关节 (\d+) 步；其他关节固定于当前姿态。仅“应用候选关节范围”写入每个包含起始姿态的连续安全区。/g, "$1 steps per joint with other joints held fixed. Only the continuous interval around the initial pose is applied.")
+    .replace(/已应用候选范围：(\d+)；未自动改写：(\d+)。安全区按当前其余关节姿态采样，未覆盖所有姿态组合，请复核。/g, "Applied $1 ranges. Left $2 unchanged. Other joints were held fixed. Check other pose combinations separately.");
   for (const [zh, en] of dictionaryEntries) result = result.replaceAll(zh, en);
   return result;
 }
@@ -3120,9 +3142,18 @@ function translateNode(node) {
 function applyLocale() {
   resolution.localize();
   document.documentElement.lang = language === "en" ? "en" : "zh-CN";
+  const product = tr("机器人工作台", "Robotics Workbench");
+  $("product-name").textContent = product;
+  document.title = "TECHABJ T1 " + product;
+  if (currentName === "Unitree Go2 · 官方描述")
+    $("model-name").textContent = tr(currentName, "Unitree Go2 · official model");
+  if (robotDoc && integrationSummary && !$("confirm-integration").classList.contains("hidden")) {
+    showIntegrationReceipt(integrationSummary.appliedCount, integrationSummary.skippedCount, validateXml(robotDoc));
+  }
+  $("brand-icon").parentElement.setAttribute("aria-label", document.title);
   showModelSummary();
   translateNode(document.body);
-  $("language-toggle").textContent = language === "en" ? "中文" : "EN";
+  $("language-toggle").textContent = language === "en" ? "中文" : "English";
   $("language-toggle").title =
     language === "en" ? "Switch to Chinese" : "切换英文界面";
   $("theme-toggle").textContent = theme === "dark" ? "☼" : "☾";
