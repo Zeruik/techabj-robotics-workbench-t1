@@ -1,5 +1,6 @@
 import { preparePlan, describeModel } from "./core/configuration.js";
 import { packageName, inspectRos, buildRosPackage } from "./core/ros2.js";
+import { mountKit, kitForExport } from "./ros-lab.js";
 async function notice(file) {
   const response = await fetch("/robots/unitree-go2/" + file);
   if (!response.ok) throw Error("Missing Unitree license");
@@ -237,6 +238,7 @@ export function setupRosPanel({
   }
   function open() {
     const s = ready();
+    mountKit(describeModel(s.doc), s.pose, tr, modelRevision !== s.revision);
     if (modelRevision !== s.revision) {
       name = packageName(s.doc.documentElement.getAttribute("name"));
       modelRevision = s.revision;
@@ -303,6 +305,7 @@ export function setupRosPanel({
     $("ros-download").disabled = true;
     try {
       const bytes = await buildRosPackage({
+        ...kitForExport(summary, modelRevision === s.revision),
         doc: s.doc,
         files: s.files,
         name: selected,

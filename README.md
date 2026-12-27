@@ -1,9 +1,9 @@
 # TECHABJ Robotics Workbench T1
 
-**本地 3D 机器人工作台 · T1 v1.3.0**
+**本地 3D 机器人工作台 · T1 v1.4.0**
 打开 URDF 或一组 STL，配置关节和惯量，检查自碰撞，再把模型、网格和当前姿态一起带到 ROS 2。作者为 TechABJ（哔哩哔哩「理工阿白菌」）。
 
-[**下载 Windows x64 免安装版**](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.3.0/TECHABJ-T1-v1.3.0-windows-x64.zip) · [SHA-256 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.3.0/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
+[**下载 Windows x64 免安装版**](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.4.0/TECHABJ-T1-v1.4.0-windows-x64.zip) · [SHA-256 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.4.0/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
 
 ![工作台载入宇树 Go2 并自动扫描关节和四足末端](docs/workbench.png)
 
@@ -15,7 +15,7 @@
 
 ## Windows 解压即用
 
-1. 下载 `TECHABJ-T1-v1.3.0-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
+1. 下载 `TECHABJ-T1-v1.4.0-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
 2. 双击解压目录内的 **TECHABJ-T1.exe**。控制窗口会显示本机网址，默认浏览器会打开工作台。首次进入可直接用内置宇树 Go2 试跑。
 3. 使用中保留控制窗口。完成后先点 **保存工程** 下载 `.urdfw`，再点 **停止并退出** 或关闭控制窗口。仅关闭浏览器标签页时服务仍在运行。
 
@@ -24,12 +24,22 @@
 本版 EXE 未做代码签名，Windows 可能提示未知发布者。请从本仓库的 Releases 下载，解压前可在下载目录用 PowerShell 算出 SHA-256，与上面的校验文件逐字对照。校验不符请勿运行。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\TECHABJ-T1-v1.3.0-windows-x64.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\TECHABJ-T1-v1.4.0-windows-x64.zip
 ```
 
 **Windows quick start** — Extract the portable ZIP, double-click `TECHABJ-T1.exe` and keep its window open. Click **EN** for English. Save your project before closing the launcher. The offline workbench uses the default WebGL 2 browser. ROS 2 is needed only on the system where you build the exported package.
 
 ## 从工作台到 ROS 2
+
+新项目可以先点左下角 **ROS 2 · 模板**。下肢外骨骼支持大腿、小腿和髋间距，差速底盘支持轮半径、轮距和车长，多模态支架支持双目基线、相机和雷达高度。模板的质量、速度、力矩与活动范围仅供可视化，不能据此穿戴或驱动设备。尺寸改动后请复核碰撞、坐标和真实机械参数。
+
+在 **ROS 2 / AI** 中选 Ubuntu 22.04 / Humble（默认）或 Ubuntu 24.04 / Jazzy。展开关节余量与传感器话题，核对自动识别的名称和消息类型。连续关节没有位置余量。话题编辑仅保留到模型修订变化，需导出 ZIP 保存。
+
+解压后进入包含 package.xml 的目录。使用 Python 3.10 或更新版本运行 `python3 tools/inspect.py3 check`，无需 ROS。安装对应 ROS 2、colcon 及包依赖后运行 `bash tools/preview.bash`。脚本优先使用当前终端加载的发行版，在临时工作空间编译，退出即清理。无桌面时追加 `rviz:=false`。
+
+传感器调试需在已加载 ROS 环境、能看到驱动话题的终端执行。检查 `config/topics.json` 的 frame、类型和话题，运行 `python3 tools/inspect.py3 watch --seconds 10`，查看接收频率、错误坐标系和时间戳倒退次数。它按本机到达时间统计频率，不能证明设备时钟同步。运行 `python3 tools/inspect.py3 record --output session_01` 开始录制，按 Ctrl+C 停止，再用 `ros2 bag info session_01` 核对。录包可能包含图像及人体运动数据，请仅在获得授权后本地保存。预览不会启动传感器驱动。
+
+### 手动构建示例（Jazzy）
 
 1. 打开包含一个 URDF 和相关资源的目录。自动扫描完成后检查右侧回执、活动范围和警告。也可直接打开示例。
 2. 点 **ROS 2 / AI → 自动识别并预览建议**。工作台会识别缺失轴向、视觉几何可补的碰撞体、已知质量可估算的惯量。复制视觉几何可能使复杂模型变慢。缺少行程、额定速度、扭矩或推力时，请按图纸和规格书补齐。默认值仅用于空缺字段。

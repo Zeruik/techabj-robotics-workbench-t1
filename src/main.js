@@ -23,6 +23,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { setupRosPanel } from "./ros-panel.js";
 import { openDraft } from "./draft-panel.js";
+import { openLab } from "./ros-lab.js";
 import { renderScale } from "./core/render-scale.js";
 import {
   sampleBases,
@@ -1358,6 +1359,7 @@ function setScanBusy(value) {
     "refresh-model",
     "sample-model",
     "draft-open",
+    "lab-open",
     "open-from-empty",
     "save-project",
     "open-project",
@@ -2642,6 +2644,23 @@ $("folder-picker").addEventListener("change", (e) => {
   e.target.value = "";
 });
 $("sample-model").addEventListener("click", loadGo2);
+$("lab-open").onclick = () =>
+  openLab(tr, async (xml) => {
+    if (loading || scanBusy) return false;
+    if (
+      robotDoc &&
+      (dirty || !unitreeModel || $("source-editor").value !== robotXml) &&
+      !confirm(tr("替换当前模型与编辑历史？", "Replace the model and history?"))
+    )
+      return false;
+    const ok = await loadRobot(xml, "ROS 2 Lab", [], false);
+    if (ok) {
+      dirty = true;
+      $("part-search").value = "";
+      buildTree();
+    }
+    return ok;
+  });
 $("draft-open").addEventListener("click", () => {
   if (loading || scanBusy) return;
   openDraft(async ({ xml, angles, originals }) => {
@@ -2794,7 +2813,10 @@ $("validate-model").addEventListener("click", () => {
 });
 window.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-  if ($("ros-dialog").open || document.querySelector(".draft-studio[open]"))
+  if (
+    $("ros-dialog").open ||
+    document.querySelector(".draft-studio[open],.lab-dialog[open]")
+  )
     return;
   const target = event.target;
   if (target?.matches('input,textarea,[contenteditable="true"]')) return;
@@ -2895,6 +2917,7 @@ const dictionary = {
   等待模型: "Waiting for model",
   "导入 URDF 文件开始配置": "Import a URDF file to begin",
   "Draft · 四足设计": "Draft · Quadruped",
+  "ROS 2 · 模板": "ROS 2 · Lab",
   "导入 URDF 或打开示例": "Import a URDF or load the sample",
   打开文件夹: "Open Folder",
   "打开 URDF": "Open URDF",
@@ -3212,7 +3235,9 @@ setupRosPanel({
 theme = localStorage.getItem("techabj-theme") === "light" ? "light" : "dark";
 applyTheme();
 applyLocale();
-if (new URLSearchParams(location.search).get("draft") === "1")
+if (new URLSearchParams(location.search).get("lab") === "1")
+  $("lab-open").click();
+else if (new URLSearchParams(location.search).get("draft") === "1")
   $("draft-open").click();
 else if (new URLSearchParams(location.search).get("blank") === "1")
   setStatus("准备就绪");

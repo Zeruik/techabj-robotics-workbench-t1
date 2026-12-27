@@ -112,7 +112,7 @@ def verify_topics(robot, pose, with_rviz):
                         continue
                     subprocess.run(["scrot", "-o", "/output/rviz.png"], check=True)
                     print("RViz subscribed to the description. Saved the Xvfb view.", flush=True)
-                print("ROS 2 Jazzy launch OK. /robot_description, /joint_states (12 match exported pose), "
+                print("ROS 2 " + os.environ["ROS_DISTRO"] + " launch OK. /robot_description, /joint_states (12 match exported pose), "
                       "/tf (12) and /tf_static (29 + KDL mount) match the exported model.", flush=True)
                 return
         raise RuntimeError(f"Missing ROS messages. Description={bool(description)}, joints={len(names)}, "

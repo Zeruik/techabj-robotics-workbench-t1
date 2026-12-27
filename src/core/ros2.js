@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from "fflate";
+import { addKit, systems } from "./ros-kit.js";
 import { resolveAsset } from "./assets.js";
 import { children, first, describeModel } from "./configuration.js";
 
@@ -210,6 +211,8 @@ export async function buildRosPackage({
   readAsset,
   notices = {},
   report = {},
+  target = "humble",
+  topics = [],
 }) {
   const checks = inspectRos(doc, files, name);
   if (checks.errors.length) throw Error(checks.errors.join("\n"));
@@ -259,6 +262,7 @@ export async function buildRosPackage({
     node.setAttribute("filename", "package://" + name + "/" + used.get(file));
   }
   const initial = new Map();
+  addKit(add, name, describeModel(doc), report, target, topics);
   for (const j of describeModel(doc).joints) {
     if (!["revolute", "prismatic", "continuous"].includes(j.type) || j.mimic)
       continue;
@@ -307,6 +311,11 @@ export async function buildRosPackage({
         "joint_state_publisher",
         "rviz2",
         "rviz_default_plugins",
+        "rclpy",
+        "rosidl_runtime_py",
+        "sensor_msgs",
+        "nav_msgs",
+        "ros2bag",
       ].map((d) => "  <exec_depend>" + d + "</exec_depend>"),
       "  <export><build_type>ament_cmake</build_type></export>",
       "</package>",
@@ -319,7 +328,7 @@ export async function buildRosPackage({
       "cmake_minimum_required(VERSION 3.16)",
       "project(" + name + ")",
       "find_package(ament_cmake REQUIRED)",
-      "install(DIRECTORY urdf launch rviz config" +
+      "install(DIRECTORY urdf launch rviz config tools" +
         (used.size ? " meshes" : "") +
         " DESTINATION share/" +
         name +
@@ -378,7 +387,25 @@ export async function buildRosPackage({
     [
       "# " + name,
       "",
-      "ROS 2 Jazzy · Ubuntu 24.04 · RViz 2 preview",
+      systems[target] + " · RViz 2 preview",
+      "",
+      "在本包目录打开终端。以下命令独立使用，预览只在本机通信，退出时清理临时构建目录。",
+      "From this package folder, run individual commands as needed. Preview uses localhost and a temporary build.",
+      "",
+      "    python3 tools/inspect.py3 check",
+      "    bash tools/preview.bash",
+      "    bash tools/preview.bash rviz:=false",
+      "",
+      "传感器驱动需另行启动。核对 config/topics.json 中的名称、类型和 frame。新终端先加载对应 ROS 环境。",
+      "Start your drivers separately. Review topics and frames. Recording includes selected streams and preview topics. Stop with Ctrl+C. Keep recordings private.",
+      "",
+      "    source /opt/ros/" + target + "/setup.bash",
+      "    python3 tools/inspect.py3 watch --seconds 10",
+      "    python3 tools/inspect.py3 record --output session_01",
+      "    ros2 bag info session_01",
+      "",
+      "config/joints.csv 使用 rad 或 m，速度为每秒对应单位，effort 为 N·m 或 N。margin 是到最近 URDF 限位的距离，不代表人体活动范围。config/frames.json 记录零位父子变换，角度为 rad。",
+      "Manual workspace build",
       "",
       "解压到空工作空间的 src/ 下，确保 src/" +
         name +
@@ -386,7 +413,7 @@ export async function buildRosPackage({
       "",
       "Extract under src/ in a fresh workspace. Run from the workspace root with ROS 2, colcon and rosdep available.",
       "",
-      "    source /opt/ros/jazzy/setup.bash",
+      "    source /opt/ros/" + target + "/setup.bash",
       "    rosdep install --from-paths src --ignore-src -r -y",
       "    colcon build --packages-select " + name,
       "    source install/setup.bash",

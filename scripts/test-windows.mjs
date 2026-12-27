@@ -244,6 +244,28 @@ async function exercise(busy) {
       const urdf = page.waitForEvent("download");
       await page.locator("#export-urdf").click();
       assert.equal((await urdf).suggestedFilename(), "go2_description.urdf");
+      for (const kind of ["exo", "rover", "rig"]) {
+        await page.locator("#lab-open").click();
+        await page.locator('[data-kind="' + kind + '"]').click();
+        const acceptReplace = dialog => {
+          assert.equal(dialog.type(),"confirm");
+          assert.match(dialog.message(), /替换当前模型|Replace the model/);
+          return dialog.accept();
+        };
+        page.on("dialog",acceptReplace);
+        await page.locator("#lab-load").click();
+        await page.locator(".lab-dialog").waitFor({state:"detached"});
+        page.off("dialog",acceptReplace);
+        assert.equal(await page.locator("#robot-label").textContent(),"lab_"+kind);
+        await page.locator("#ros-open").click();
+        const output = page.waitForEvent("download");
+        await page.locator("#ros-download").click();
+        const download = await output;
+        const filename = "lab_" + kind + "_description.zip";
+        assert.equal(download.suggestedFilename(), filename);
+        await download.saveAs(join(temp, filename));
+        await page.locator("#ros-close").click();
+      }
       await page.locator("#file-picker").setInputFiles({
         name: "fixture.urdf",
         mimeType: "application/xml",
