@@ -89,6 +89,8 @@ class Console:
         ttk.Label(options, textvariable=self.status).pack(side="right")
         self.log = ScrolledText(root, bg="#101b29", fg="#b6eddd", font=("TkFixedFont", 11),
                                 padx=10, pady=8, relief="flat", state="disabled")
+        # Reserve space for the controls below, even at the minimum window size.
+        self.log.configure(height=4, width=30)
         self.log.pack(fill="both", expand=True)
         bar = row()
         ttk.Label(bar, text="CAN ID (HEX)").pack(side="left")
@@ -110,7 +112,7 @@ class Console:
             pass
         self.scan()
         self.probe()
-        root.after(30, self.tick)
+        self.timer = root.after(30, self.tick)
         root.protocol("WM_DELETE_WINDOW", self.close)
 
     def tr(self, text):
@@ -272,9 +274,10 @@ class Console:
             except (OSError, ValueError) as exc:
                 self.connect()
                 self.status.set(self.tr(str(exc)))
-        self.root.after(30, self.tick)
+        self.timer = self.root.after(30, self.tick)
 
     def close(self):
+        self.root.after_cancel(self.timer)
         if self.bus is not None:
             self.bus.close()
         self.root.destroy()

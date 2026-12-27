@@ -24,6 +24,7 @@ root = tk.Tk()
 home = tempfile.TemporaryDirectory()
 os.environ["HOME"] = home.name
 gui = app["Console"](root)
+root.geometry("850x450")
 root.update()
 master, slave = pty.openpty()
 gui.device.set(os.ttyname(slave))
@@ -34,6 +35,8 @@ assert "AA BB" in gui.log.get("1.0", "end")
 connected = gui.bus
 gui.armed.set(True)
 gui.lang.invoke()
+root.update()
+assert all(widget.winfo_ismapped() for widget, _ in gui.labels)
 assert "Device Console" in root.title() and gui.toggle.cget("text") == "Disconnect"
 assert gui.bus is connected and not gui.armed.get()
 assert gui.pref.read_bytes() == b"en" and "AA BB" in gui.log.get("1.0", "end")
