@@ -30,9 +30,9 @@ jobs:
           techabj-t1 --version
           techabj-ros doctor
           techabj-ros init
+          printf '0\n-\n127.0.0.1\n' | techabj-ros configure
           techabj-ros setup --yes
-          source /opt/ros/humble/setup.bash
-          /usr/bin/python3 scripts/test-gateway.py
+          bash -c 'source /opt/ros/humble/setup.bash && /usr/bin/python3 scripts/test-gateway.py'
           (cd .release/linux && sha256sum -c SHA256SUMS-linux.txt)
       - run: npm run test:deb
       - name: Verify removal

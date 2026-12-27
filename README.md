@@ -9,6 +9,8 @@
 
 ## Ubuntu 22.04 安装
 
+**[五路 IMU、双 ESP32、K230 视频和电机反馈接入教程](docs/sensors.md)** · 安装后运行 `techabj-ros doctor` 检查环境，`techabj-ros setup` 安装 ROS 2，`techabj-ros configure` 选择设备，`techabj-ros start` 接收数据。
+
 下载 [工作台安装包](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.4.1/techabj-t1_1.4.1-1_all.deb) 和 [Linux 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.4.1/SHA256SUMS-linux.txt)，在下载目录打开终端，校验通过后安装。
 
 ```bash

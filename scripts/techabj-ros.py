@@ -209,18 +209,54 @@ def gateway(cfg, demo):
             rclpy.shutdown()
 
 
+def configure(path):
+    cfg = DEFAULT.copy()
+    if path.exists():
+        cfg.update(json.loads(path.read_text()))
+    devices = sorted(Path("/dev/serial/by-id").glob("*"))
+    known = {d.resolve() for d in devices}
+    devices.extend(d for mask in ("ttyACM*", "ttyUSB*") for d in sorted(Path("/dev").glob(mask)) if d not in known)
+    for i, port in enumerate(devices, 1):
+        print(i, port)
+    answer = input("ESP32 串口编号，用空格分隔，0 清空，回车保留 > ").split()
+    if answer:
+        if answer == ["0"]:
+            cfg["serial"] = []
+        elif all(s.isdecimal() and 1 <= int(s) <= len(devices) for s in answer):
+            cfg["serial"] = list(dict.fromkeys(str(devices[int(s)-1]) for s in answer))
+        else:
+            raise ValueError("串口编号无效")
+    print("视频设备", *sorted(Path("/dev").glob("video*")))
+    video = input("K230 视频 URL 或相机序号，- 清空，回车保留 > ").strip()
+    if video:
+        cfg["video"] = "" if video == "-" else video
+    host = input("UDP 本机 IPv4 地址，回车保留 " + cfg["bind"] + " > ").strip()
+    if host:
+        addr = ipaddress.IPv4Address(host)
+        if addr.is_unspecified or addr.is_multicast:
+            raise ValueError("请选择具体网卡地址")
+        cfg["bind"] = str(addr)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as f:
+        json.dump(cfg, f, indent=2)
+    os.replace(f.name, path)
+    print(path, "已保存。运行 techabj-ros start")
+
+
 def main():
     import re
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["doctor", "init", "setup", "demo", "start", "watch", "record"], nargs="?", default="doctor")
+    parser.add_argument("action", choices=["doctor", "init", "configure", "setup", "demo", "start", "watch", "record"], nargs="?", default="doctor")
     parser.add_argument("--yes", action="store_true")
     parser.add_argument("--config", type=Path, default=CONFIG)
     args = parser.parse_args()
     if args.action == "doctor":
         return doctor()
+    if args.action == "configure":
+        return configure(args.config)
     if args.action == "init":
         args.config.parent.mkdir(parents=True, exist_ok=True)
-        with args.config.open("x", opener=lambda path, flags: os.open(path, flags, 0o600)) as f:
+        with open(args.config, "x", opener=lambda path, flags: os.open(path, flags, 0o600)) as f:
             json.dump(DEFAULT, f, indent=2)
         print(args.config)
         return
