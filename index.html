@@ -195,6 +195,7 @@
             <div class="empty-state">导入 URDF 或打开示例</div>
           </div>
           <div class="sidebar-bottom">
+            <button class="button button-outline" id="ai-open">AI · 工程助手</button>
             <button class="button button-outline" id="lab-open">ROS 2 · 模板</button>
             <button id="draft-open" class="button button-outline">Draft · 四足设计</button>
             <button id="sample-model" class="sample-link">
@@ -617,6 +618,7 @@
         </div>
         <details id="agent-panel">
           <summary data-label="agent"></summary>
+          <button id="ai-plan" class="button">API · 生成配置方案</button>
           <p data-label="hint"></p>
           <label
             ><input id="ros-preserve" type="checkbox" />

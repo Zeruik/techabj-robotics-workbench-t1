@@ -63,6 +63,10 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Forbidden", 403)
 		return
 	}
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		assistant(w, r)
+		return
+	}
 	if r.Method != "GET" && r.Method != "HEAD" {
 		w.Header().Set("Allow", "GET, HEAD")
 		http.Error(w, "Read only", 405)
@@ -257,7 +261,7 @@ func main() {
 		os.Exit(1)
 	}
 	appURL = "http://" + ln.Addr().String() + "/"
-	server := http.Server{Handler: http.HandlerFunc(serve), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, MaxHeaderBytes: 32768}
+	server := http.Server{Handler: http.HandlerFunc(serve), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second, WriteTimeout: 105 * time.Second, MaxHeaderBytes: 32768}
 	go func() {
 		if err := server.Serve(ln); err != http.ErrServerClosed {
 			message("本机服务已停止 / Local server stopped")

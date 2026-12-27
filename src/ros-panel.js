@@ -1,3 +1,4 @@
+import { openAssistant } from "./assistant.js";
 import { preparePlan, describeModel } from "./core/configuration.js";
 import { packageName, inspectRos, buildRosPackage } from "./core/ros2.js";
 import { mountKit, kitForExport } from "./ros-lab.js";
@@ -43,8 +44,8 @@ const labels = {
     "For shared CAD coordinates, preserve geometry at zero pose",
   ],
   hint: [
-    "复制提示词会包含零件名和参数，不包含网格。将助手返回的 JSON 粘贴到下面，预览后再应用。工作台不会调用云端模型。",
-    "The prompt contains part names and parameters, without meshes. Paste the assistant's JSON, preview it, then apply. No cloud model is contacted.",
+    "复制或通过 API 发送前请核对零件名和参数。返回的 JSON 需要预览后手动应用。",
+    "Review names and parameters before copying or sending. Preview JSON before applying.",
   ],
   prompt: ["复制模型与提示词", "Copy model prompt"],
   template: ["生成当前表单 JSON", "Use form as JSON"],
@@ -377,7 +378,7 @@ export function setupRosPanel({
     clear();
     $("agent-plan").value = JSON.stringify(formPlan(), null, 2);
   });
-  $("agent-copy").onclick = run(async () => {
+  const modelPrompt = () => {
     const s = ready();
     const prompt = [
       tr(
@@ -389,6 +390,11 @@ export function setupRosPanel({
       "joints[]: {name, type?, parent?, axis?:[x,y,z], xyz?:[x,y,z], rpy?:[r,p,y], lower?, upper?, velocity?, effort?}. masses[]: {name, kg}. SI units. defaults: {angular?:{velocity?,effort?},linear?:{velocity?,effort?}}. No extra keys or code. Review-only, no actuation.",
       "MODEL=" + JSON.stringify(report(s, getName(s))),
     ].join("\n");
+    return prompt;
+  };
+  $("ai-plan").onclick = run(() => openAssistant(modelPrompt()));
+  $("agent-copy").onclick = run(async () => {
+    const prompt = modelPrompt();
     try {
       await navigator.clipboard.writeText(prompt);
       clear();

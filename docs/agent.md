@@ -1,6 +1,25 @@
 # 让浏览器助手配置 URDF
 
-T1 v1.3.0 提供两种用法。两者都在浏览器本地检查方案，在页面上列出修改前后的值，由用户确认应用。工作台不需要模型密钥，也不会主动调用外部模型。
+## 直接接入 API
+
+使用 v1.6.0 的 Windows EXE 或 Ubuntu 安装包启动。源码开发服务器不包含 API 转发功能。打开左侧 **AI · 工程助手**。服务和模型名是可修改的示例，按账号实际权限填写。
+
+| 服务 | 协议 | 认证 |
+|---|---|---|
+| OpenAI GPT | [Responses](https://platform.openai.com/docs/api-reference/responses/create) | Bearer |
+| 智谱 GLM、DeepSeek | [Chat Completions](https://api-docs.deepseek.com/guides/multi_round_chat/) | Bearer |
+| Claude | [Messages](https://platform.claude.com/docs/en/api/messages/create) | x-api-key |
+| Ollama | 本机 Chat Completions | 通常留空 |
+| 第三方网关 | 任选上述三种协议 | 随协议选择 |
+
+1. 确认完整请求 URL，包括末尾的 /responses、/chat/completions 或 /messages。远程服务需 HTTPS。本机 HTTP 仅支持 127.0.0.1 或 [::1]。不接受 URL 内嵌凭据、查询串或重定向。填写模型 ID，最后填密钥。切换协议、服务或修改地址会清空密钥。
+2. 点 **测试连接**，确认后只要求回复 OK。测试和正式请求都可能计费。仅支持单次非流式文本，未接入工具调用或多轮记忆。停止等待不保证服务商终止计费。
+3. 输入问题，按需关闭系统摘要。Windows 提供系统名称和程序架构，Linux 提供发行版与架构。均含工作台版本，不读取主机名、用户名、序列号或 GPS。常规问答默认不附带模型。勾选后读取此刻的模型快照，更新模型后请重新打开助手。查看将发送的文本后再确认。
+4. 需要调整模型时，在 **ROS 2 / AI → AI 助手 → API · 生成配置方案** 打开带模型上下文的请求，补充实测规格。返回后点 **检查 JSON 并预览**，核对差异后手动应用。不要把模型输出当作设备控制指令。
+
+密钥经过本机启动器转发，关闭助手会清空输入框。应用不保存密钥或问答记录。只使用可信的浏览器、扩展和网关，服务商的数据留存政策可能不同。请求上限 512 KiB，响应上限 2 MiB。401 请核对密钥，404 检查地址和模型，429 检查额度和限流，502 检查网络、本机推理服务和响应格式。
+
+也可使用下面的离线复制、粘贴流程。
 
 ## 复制给助手
 

@@ -1,5 +1,11 @@
 # 项目日志
 
+## T1 v1.6.0
+
+- Windows 和 Ubuntu 共用 AI 工程助手，支持 Responses、Chat Completions、Claude Messages 及本机 Ollama。
+- 自动识别运行系统，支持请求内容预览、连接测试、模型参数选配和返回 JSON 的本地校验。
+- 两个平台的成品测试增加模拟服务，检查鉴权、密钥清理、默认上下文及重定向拦截。
+
 ## T1 v1.5.0
 
 - Linux 新增独立调试台，提供串口、Modbus CRC、SocketCAN、4G 状态与 GPS 预览。

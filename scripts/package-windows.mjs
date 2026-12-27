@@ -98,6 +98,7 @@ for (const file of readdirSync("dist", {
 }
 if (publicFiles.size) throw Error("Missing public files");
 write("main.go", readFileSync("scripts/windows/main.go"));
+write("ai.go", readFileSync("scripts/windows/ai.go"));
 // A stable module name keeps the host directory out of Go build metadata.
 const modulePath = "techabj.local/workbench/portable";
 write("go.mod", "module " + modulePath + "\n\ngo 1.27.0\n");

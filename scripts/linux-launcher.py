@@ -3,6 +3,10 @@
 import argparse
 import base64
 import hashlib
+import http.client
+import json
+import platform
+import urllib.parse
 import os
 import re
 import subprocess
@@ -23,6 +27,66 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def reply(self, status, data=b""):
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def do_POST(self):
+        if self.path != "/api/ask":
+            return self.reply(501)
+        if (self.headers.get_all("Host") != [self.server.host] or
+                self.headers.get_all("Origin") != ["http://" + self.server.host] or
+                self.headers.get("Sec-Fetch-Site") == "cross-site" or
+                self.headers.get("Content-Type") != "application/json" or
+                self.headers.get("X-T1") != "ask"):
+            return self.reply(403)
+        conn = None
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 524288:
+                return self.reply(413)
+            item = json.loads(self.rfile.read(size))
+            url = urllib.parse.urlsplit(item["endpoint"])
+            local = url.scheme == "http" and url.hostname in ("127.0.0.1", "::1")
+            key = item["key"]
+            if (not url.hostname or url.username is not None or url.query or url.fragment or
+                    not (local or url.scheme == "https") or not isinstance(key, str) or
+                    len(key) > 4096 or not key.isascii() or "\r" in key or "\n" in key or
+                    not isinstance(item["payload"], dict)):
+                return self.reply(400)
+            headers = {"Content-Type": "application/json"}
+            if item["auth"] == "anthropic":
+                headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
+            elif item["auth"] == "bearer":
+                if key:
+                    headers["Authorization"] = "Bearer " + key
+            else:
+                return self.reply(400)
+            cls = http.client.HTTPConnection if local else http.client.HTTPSConnection
+            conn = cls(url.hostname, url.port, timeout=90)
+            conn.request("POST", url.path or "/", json.dumps(item["payload"]), headers)
+            response = conn.getresponse()
+            if response.status != 200:
+                return self.reply(response.status if 400 <= response.status < 600 else 502)
+            data = response.read(2097153)
+            if len(data) > 2097152:
+                return self.reply(502)
+            json.loads(data)
+            return self.reply(200, data)
+        except (TypeError, AttributeError, ValueError, KeyError, RecursionError):
+            return self.reply(400)
+        except (OSError, http.client.HTTPException):
+            return self.reply(502)
+        finally:
+            if conn:
+                conn.close()
+
     def do_GET(self):
         host = self.server.host
         if (self.headers.get_all("Host") != [host] or
@@ -30,6 +94,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.headers.get("Sec-Fetch-Site") == "cross-site"):
             return self.send_error(403)
         path = self.path.partition("?")[0]
+        if path == "/api/system":
+            return self.reply(200, json.dumps({
+                "os": platform.freedesktop_os_release().get("PRETTY_NAME", "Linux"),
+                "arch": platform.machine(), "version": "@VERSION@",
+                "ros": [x for x in ("humble", "jazzy") if Path("/opt/ros", x, "setup.bash").exists()]
+            }).encode())
         file = self.server.files.get("/index.html" if path == "/" else path)
         if not file:
             return self.send_error(404)
