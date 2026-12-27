@@ -8,6 +8,47 @@ permissions:
   contents: read
 
 jobs:
+  ubuntu:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run package:deb
+      - name: Install, validate and reinstall on Jammy
+        run: |
+          source /etc/os-release
+          test "$VERSION_ID" = 22.04
+          sudo apt-get install -y --no-install-recommends desktop-file-utils ./.release/linux/*.deb
+          desktop-file-validate /usr/share/applications/techabj-t1.desktop
+          sudo apt-get install -y --reinstall ./.release/linux/*.deb
+          techabj-t1 --version
+          (cd .release/linux && sha256sum -c SHA256SUMS-linux.txt)
+      - run: npm run test:deb
+      - name: Verify removal
+        run: |
+          sudo apt-get purge -y techabj-t1
+          for file in /usr/bin/techabj-t1 /usr/share/techabj-t1 /usr/share/applications/techabj-t1.desktop /usr/share/icons/hicolor/scalable/apps/techabj-t1.svg; do
+            test ! -e "$file"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ubuntu-deb
+          path: .release/linux/
+          if-no-files-found: error
+          retention-days: 5
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ubuntu-preview
+          path: .runtime/linux-exports/*.zip
+          if-no-files-found: error
+          retention-days: 3
+
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -47,6 +88,12 @@ jobs:
       - run: windres --version
       - run: npm run package:win
       - run: npm run test:win
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-portable
+          path: .release/windows/
+          if-no-files-found: error
+          retention-days: 5
       - name: Select the model package exported by the portable executable
         shell: pwsh
         run: |
@@ -62,15 +109,20 @@ jobs:
           retention-days: 3
 
   ros2:
-    needs: windows
+    needs: [windows, ubuntu]
     strategy:
       fail-fast: false
       matrix:
         include:
           - distro: humble
             base: jammy
+            exports: ubuntu-preview
+          - distro: humble
+            base: jammy
+            exports: go2-preview
           - distro: jazzy
             base: noble
+            exports: go2-preview
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -79,8 +131,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
-          name: go2-preview
-      - name: Build and launch Windows exports on ROS 2 ${{ matrix.distro }}
+          name: ${{ matrix.exports }}
+      - name: Build and launch exports on ROS 2 ${{ matrix.distro }}
         run: |
           mkdir -p /tmp/workbench-view
           docker run --rm --mount type=bind,src="$PWD",target=/project,readonly \
@@ -105,7 +157,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: rviz-preview-${{ matrix.distro }}
+          name: rviz-preview-${{ matrix.distro }}-${{ matrix.exports }}
           path: /tmp/workbench-view/rviz.png
           if-no-files-found: error
           retention-days: 3

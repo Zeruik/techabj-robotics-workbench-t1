@@ -1,11 +1,28 @@
 # TECHABJ Robotics Workbench T1
 
-**本地 3D 机器人工作台 · T1 v1.4.0**
+**本地 3D 机器人工作台 · T1 v1.4.1**
 打开 URDF 或一组 STL，配置关节和惯量，检查自碰撞，再把模型、网格和当前姿态一起带到 ROS 2。作者为 TechABJ（哔哩哔哩「理工阿白菌」）。
 
-[**下载 Windows x64 免安装版**](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.4.0/TECHABJ-T1-v1.4.0-windows-x64.zip) · [SHA-256 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.4.0/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
+[**下载 Windows x64 免安装版**](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.4.1/TECHABJ-T1-v1.4.1-windows-x64.zip) · [SHA-256 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.4.1/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
 
 ![工作台载入宇树 Go2 并自动扫描关节和四足末端](docs/workbench.png)
+
+## Ubuntu 22.04 安装
+
+下载 [工作台安装包](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.4.1/techabj-t1_1.4.1-1_all.deb) 和 [Linux 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.4.1/SHA256SUMS-linux.txt)，在下载目录打开终端，校验通过后安装。
+
+```bash
+sha256sum -c SHA256SUMS-linux.txt && sudo apt install ./techabj-t1_1.4.1-1_all.deb
+techabj-t1
+```
+
+也可以在应用菜单搜索 TECHABJ。请用普通用户启动，保留终端，使用支持 WebGL 2 的浏览器。若未自动打开，请复制终端中的本机网址。按 Ctrl+C 停止服务。每次启动会分配新端口，请在退出前导出项目，浏览器本地设置可能随端口变化。
+
+- `techabj-t1 --draft` 打开四足尺寸编辑器，`techabj-t1 --lab` 打开机器人实验室。
+- `techabj-t1 --no-browser` 只启动本机服务并打印地址。
+- 工作台内置网页和示例，运行无需 Node.js 或 ROS。安装依赖可能需要联网。运行导出的 ROS 2 包需要单独配置 Humble。
+- 卸载执行 `sudo apt remove techabj-t1`。已导出的个人文件会保留。
+- 在 Ubuntu 22.04 x86-64 上进行自动测试。包中只有 Python 和静态资源，其他架构未验证。源码打包使用 Node.js 22、Python 3 和 dpkg，执行 `npm ci && npm run package:deb`。
 
 ## 三维性能与 Draft 四足设计
 
@@ -15,7 +32,7 @@
 
 ## Windows 解压即用
 
-1. 下载 `TECHABJ-T1-v1.4.0-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
+1. 下载 `TECHABJ-T1-v1.4.1-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
 2. 双击解压目录内的 **TECHABJ-T1.exe**。控制窗口会显示本机网址，默认浏览器会打开工作台。首次进入可直接用内置宇树 Go2 试跑。
 3. 使用中保留控制窗口。完成后先点 **保存工程** 下载 `.urdfw`，再点 **停止并退出** 或关闭控制窗口。仅关闭浏览器标签页时服务仍在运行。
 
@@ -24,7 +41,7 @@
 本版 EXE 未做代码签名，Windows 可能提示未知发布者。请从本仓库的 Releases 下载，解压前可在下载目录用 PowerShell 算出 SHA-256，与上面的校验文件逐字对照。校验不符请勿运行。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\TECHABJ-T1-v1.4.0-windows-x64.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\TECHABJ-T1-v1.4.1-windows-x64.zip
 ```
 
 **Windows quick start** — Extract the portable ZIP, double-click `TECHABJ-T1.exe` and keep its window open. Click **EN** for English. Save your project before closing the launcher. The offline workbench uses the default WebGL 2 browser. ROS 2 is needed only on the system where you build the exported package.

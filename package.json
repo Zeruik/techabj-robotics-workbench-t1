@@ -1,12 +1,14 @@
 {
   "name": "urdf-workbench",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "description": "A local web workbench to inspect, configure, validate, and export URDF robot models.",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
+    "package:deb": "npm run build && python3 scripts/package-deb.py",
+    "test:deb": "node scripts/test-deb.mjs",
     "test": "playwright test",
     "preview": "vite preview --host 127.0.0.1",
     "test:unit": "node --test tests/*.node.test.js",

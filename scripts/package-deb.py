@@ -1,0 +1,93 @@
+"""Package the production web build on Linux without root privileges."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+version = json.loads(Path("package.json").read_text())["version"]
+out = Path(".release/linux")
+out.mkdir(parents=True, exist_ok=True)
+deb = out / f"techabj-t1_{version}-1_all.deb"
+desktop = """[Desktop Entry]
+Type=Application
+Name=TECHABJ Robotics Workbench T1
+Name[zh_CN]=TECHABJ 机器人工作台 T1
+Exec=techabj-t1
+Icon=techabj-t1
+Terminal=true
+Categories=Development;Science;
+Actions=Draft;Lab;
+
+[Desktop Action Draft]
+Name=Draft
+Exec=techabj-t1 --draft
+
+[Desktop Action Lab]
+Name=Robotics Lab
+Name[zh_CN]=机器人实验室
+Exec=techabj-t1 --lab
+"""
+required = {"brand/techabj-mark.svg", "brand/techabj-mark-light.svg", "Draft-LICENSE.txt"}
+required.update("robots/unitree-go2/" + part for part in [
+    "LICENSE", "SOURCE.md", "go2_description.urdf",
+    *[f"dae/{mesh}.dae" for mesh in "base hip thigh thigh_mirror calf calf_mirror foot".split()]
+])
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp) / "package"
+    os.umask(0o022)
+
+    def write(name, data, mode=0o644):
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data if isinstance(data, bytes) else data.encode())
+        path.chmod(mode)
+
+    dist = Path("dist")
+    html = (dist / "index.html").read_text()
+    for file in dist.rglob("*"):
+        if file.is_symlink():
+            raise ValueError(file)
+        if file.is_dir():
+            continue
+        rel = file.relative_to(dist).as_posix()
+        data = file.read_bytes()
+        if rel in required:
+            required.remove(rel)
+            if data != (Path("public") / rel).read_bytes():
+                raise ValueError("Stale " + rel)
+        elif rel != "index.html" and not re.fullmatch(r"assets/(?:vendor-[\w-]+|index)-[\w-]+\.(js|css)", rel):
+            raise ValueError("Unexpected " + rel)
+        if re.search(rb"(?i)(?:[a-z]:[\\/]+users[\\/]|/home/[\w.-]+/|/Users/[\w.-]+/|gh[pousr]_\w{30})", data):
+            raise ValueError("Check privacy: " + rel)
+        write("usr/share/techabj-t1/www/" + rel, data)
+    if required or not re.search(r"assets/index-[\w-]+\.js", html):
+        raise ValueError("Incomplete build")
+    write("usr/bin/techabj-t1", Path("scripts/linux-launcher.py").read_text().replace("@VERSION@", version), 0o755)
+    write("usr/share/applications/techabj-t1.desktop", desktop)
+    write("usr/share/icons/hicolor/scalable/apps/techabj-t1.svg", Path("public/brand/techabj-mark.svg").read_bytes())
+    licenses = ["LICENSE", "public/Draft-LICENSE.txt", "public/robots/unitree-go2/LICENSE",
+                "public/robots/unitree-go2/SOURCE.md", "docs/licenses/urdf-loader.txt",
+                *[f"node_modules/{pkg}/LICENSE" for pkg in ("three", "three-mesh-bvh", "fflate")]]
+    notices = [name + "\n" + Path(name).read_text() for name in licenses]
+    notices.append(Path("node_modules/urdf-loader/README.md").read_text().split("# LICENSE")[-1])
+    write("usr/share/doc/techabj-t1/copyright", "\n\n".join(notices))
+    size = sum((p.stat().st_size + 1023) // 1024 for p in root.rglob("*") if p.is_file())
+    write("DEBIAN/control", f"""Package: techabj-t1
+Version: {version}-1
+Section: science
+Priority: optional
+Architecture: all
+Maintainer: TechABJ <126167075+Zeruik@users.noreply.github.com>
+Installed-Size: {size}
+Depends: python3 (>= 3.10), xdg-utils
+Suggests: www-browser
+Homepage: https://github.com/Zeruik/techabj-robotics-workbench-t1
+Description: Local URDF and ROS 2 robot design workbench
+ Includes Draft, the Go2 model and Robotics Lab. Uses a WebGL 2 browser.
+""")
+    subprocess.run(["dpkg-deb", "--build", "--root-owner-group", "-Zxz", "-z6", root, deb], check=True)
+(out / "SHA256SUMS-linux.txt").write_text(hashlib.sha256(deb.read_bytes()).hexdigest() + "  " + deb.name + "\n")
