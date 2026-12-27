@@ -253,7 +253,7 @@ def start(open_browser: bool, requested_port: int | None = None) -> int:
         if not probe(state["url"]):
             print("本工具的服务进程仍在运行，但网页未响应。请查看 .runtime/server.log 或先执行 stop。")
             return 4
-        print(f"Robotics Workbench 已在运行：{state['url']}")
+        print(f"Vekiro 维刻机器人工作台已在运行：{state['url']}")
         if open_browser:
             webbrowser.open(state["url"])
         return 0
@@ -285,7 +285,7 @@ def start(open_browser: bool, requested_port: int | None = None) -> int:
             if proc.poll() is not None:
                 break
             if probe(url):
-                print(f"Robotics Workbench 已启动：{url}")
+                print(f"Vekiro 维刻机器人工作台已启动：{url}")
                 if open_browser:
                     webbrowser.open(url)
                 return 0
@@ -317,7 +317,7 @@ def stop() -> int:
         for _ in range(20):
             if process_has_exited(pid, state):
                 STATE.unlink(missing_ok=True)
-                print("Robotics Workbench 已关闭。")
+                print("Vekiro 维刻机器人工作台已关闭。")
                 return 0
             time.sleep(.15)
         print("服务尚未确认退出；运行记录已保留。")

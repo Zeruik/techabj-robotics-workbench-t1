@@ -49,6 +49,7 @@ const publicFiles = new Set([
   "Draft-LICENSE.txt",
   "brand/techabj-mark.svg",
   "brand/techabj-mark-light.svg",
+  "brand/vekiro.png",
   ...[
     "LICENSE",
     "SOURCE.md",

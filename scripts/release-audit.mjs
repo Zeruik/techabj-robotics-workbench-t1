@@ -125,7 +125,7 @@ const signatures = [
   ["credential in URL", /https?:\/\/[^\s/:]+:[^\s/@]+@/],
 ];
 
-// Accept raw Chromium screenshots only. Reject metadata (including compressed
+// Accept pixel-only PNG images. Reject metadata (including compressed
 // text), malformed images and appended bytes. IDAT is a zlib pixel stream,
 // not text: a drive-letter pattern can occur in the compressed pixels.
 function verifyScreenshot(bytes) {
@@ -279,7 +279,7 @@ console.log(
 );
 if (args.includes("--stage")) {
   const stamp = new Date().toISOString().replace(/[-:.]/g, "");
-  const destination = join(root, ".release", `techabj-workbench-t1-${stamp}`);
+  const destination = join(root, ".release", `vekiro-${stamp}`);
   await mkdir(destination, { recursive: true });
   for (const entry of entries) {
     const target = join(destination, entry.path);

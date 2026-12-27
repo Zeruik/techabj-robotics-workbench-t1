@@ -89,6 +89,34 @@ test("official Unitree Go2 loads and completes joint and 6D safety scans", async
     "零质量固定坐标系",
   );
   await expect(page.locator("#integration-card")).toBeVisible();
+  const desktop = page.viewportSize();
+  for (const [width, height] of [
+    [390, 740],
+    [768, 640],
+    [851, 550],
+    [960, 540],
+    [1366, 768],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator("#cancel-scan")).toBeHidden();
+    await page.locator('.link-row[data-name="FL_thigh"]').click();
+    await expect(page.locator("#link-rename")).toHaveValue("FL_thigh");
+    const sizes = await page.evaluate(() => ({
+      tree: document.querySelector("#structure-tree").clientHeight,
+      panel: document.querySelector("#inspector-content").clientHeight,
+      canvas: document.querySelector("#viewport").clientHeight,
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+    }));
+    expect(sizes.tree).toBeGreaterThanOrEqual(130);
+    expect(sizes.panel).toBeGreaterThanOrEqual(130);
+    expect(sizes.canvas).toBeGreaterThanOrEqual(150);
+    expect(sizes.overflow).toBeLessThanOrEqual(0);
+    await page.locator("#source-tab").click();
+    await page.locator("#back-to-view").click();
+    await expect(page.locator("#source-panel")).toBeHidden();
+  }
+  await page.setViewportSize(desktop);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator("#integration-receipt")).toContainText(
     /自动写入 \d+ 个候选关节范围/,
   );
@@ -121,6 +149,9 @@ test("official Unitree Go2 loads and completes joint and 6D safety scans", async
   await expect
     .poll(() => page.evaluate(() => window.__copiedText))
     .toContain("## 5. 可复制提示词");
+  expect(await page.evaluate(() => window.__copiedText)).toContain(
+    "组合干涉样本 2 / 128",
+  );
   const guideDownload = page.waitForEvent("download");
   await page.locator("#download-integration").click();
   expect((await guideDownload).suggestedFilename()).toBe(

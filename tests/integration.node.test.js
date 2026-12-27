@@ -45,6 +45,24 @@ test("guide includes the confirmed model summary, sensor choices, and cautious R
   assert.match(buildUnifiedPrompt(guide, "zh"), /^## 5\. 可复制提示词/);
 });
 
+test("combined contact findings follow the guide and the copied ROS prompt", () => {
+  const workspace = {
+    comparisonPairs: 1,
+    collisionCount: 2,
+    sampleCount: 128,
+    firstContacts: [
+      { linkA: "left", linkB: "right", count: 2, firstSample: 6 },
+    ],
+  };
+  const zh = buildIntegrationGuide({ ...sample, workspace });
+  assert.match(zh, /组合干涉样本 2 \/ 128/);
+  assert.match(buildUnifiedPrompt(zh), /left ↔ right · 2×，首次样本 #6/);
+  const en = buildIntegrationGuide({ ...sample, language: "en", workspace });
+  assert.match(buildUnifiedPrompt(en, "en"), /Combined contacts in 2 of 128/);
+  assert.match(en, /Never replay/);
+  assert.match(buildIntegrationGuide(sample), /没有可用的多关节干涉检查结果/);
+});
+
 test("guide omits optional learning and represents missing sensors and targets clearly", () => {
   const guide = buildIntegrationGuide({
     ...sample,

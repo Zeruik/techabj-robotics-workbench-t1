@@ -1,8 +1,13 @@
 {
-  "name": "urdf-workbench",
-  "version": "2.0.0",
+  "name": "vekiro",
+  "version": "2.0.1",
   "private": true,
-  "description": "A local web workbench to inspect, configure, validate, and export URDF robot models.",
+  "description": "Vekiro Robotics Workbench for local URDF configuration, self-collision analysis and ROS 2 export.",
+  "homepage": "https://github.com/Zeruik/vekiro",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Zeruik/vekiro.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",

@@ -2,20 +2,6 @@ import { openAssistant } from "./assistant.js";
 import { preparePlan, describeModel } from "./core/configuration.js";
 import { packageName, inspectRos, buildRosPackage } from "./core/ros2.js";
 import { mountKit, kitForExport } from "./ros-lab.js";
-async function notice(file) {
-  const response = await fetch("/robots/unitree-go2/" + file);
-  if (!response.ok) throw Error("Missing Unitree license");
-  return response.text();
-}
-
-let cachedNotices;
-export async function unitreeNotices() {
-  if (!cachedNotices) {
-    const [license, source] = await Promise.all([notice("LICENSE"), notice("SOURCE.md")]);
-    cachedNotices = { license, source };
-  }
-  return cachedNotices;
-}
 const $ = (id) => document.getElementById(id);
 const labels = {
   title: ["配置检查与 ROS 2 导出", "Configuration review & ROS 2 export"],
@@ -319,7 +305,7 @@ export function setupRosPanel({
         files: s.files,
         name: selected,
         report: summary,
-        notices: s.unitree ? await unitreeNotices() : {},
+        notices: s.unitree ? __GO2_NOTICES__ : {},
         serialize: (el) => new XMLSerializer().serializeToString(el),
         readAsset: async (file) => {
           const data = file.file || (await fetch(file.url));

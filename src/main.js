@@ -21,7 +21,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
-import { setupRosPanel, unitreeNotices } from "./ros-panel.js";
+import { setupRosPanel } from "./ros-panel.js";
 import { openDraft } from "./draft-panel.js";
 import { openLab } from "./ros-lab.js";
 import { renderScale } from "./core/render-scale.js";
@@ -46,6 +46,8 @@ import {
   buildIntegrationGuide,
   buildUnifiedPrompt,
 } from "./core/integration.js";
+import { renderContacts, selectionMarker } from "./contact-review.js";
+import { homepage, version } from "../package.json";
 import "./style.css";
 import "./vekiro.css";
 
@@ -76,6 +78,7 @@ let collisionEngine = null,
   rangeCandidates = new Map();
 const viewport = $("viewport");
 const scene = new Scene();
+const markSelection = selectionMarker(scene);
 scene.background = new Color("#0a0e13");
 const camera = new PerspectiveCamera(42, 1, 0.01, 1000);
 camera.position.set(2.6, -3.2, 2.35);
@@ -170,6 +173,7 @@ function requestRender() {
     framePending = false;
     if (loading || scanBusy || document.hidden) return;
     controls.update();
+    markSelection(selectedLink ? robot?.links[selectedLink] : null);
     resolution.beforeFrame(now);
     renderer.render(scene, camera);
   });
@@ -553,6 +557,8 @@ function buildTree() {
       jrow.className = "tree-row joint";
       jrow.dataset.joint = joint.getAttribute("name");
       jrow.tabIndex = 0;
+      jrow.title = jrow.dataset.joint;
+      jrow.dataset.noTranslate = "";
       jrow.setAttribute("role", "button");
       jrow.addEventListener("keydown", (e) => {
         if (e.key === "Enter") selectJoint(jrow.dataset.joint);
@@ -1341,7 +1347,7 @@ function setScanBusy(value) {
   const busy = value || loading;
   document
     .querySelectorAll(
-      "#inspector-content input,#inspector-content button,#inspector-content select,#mass-link-list input,#distribute-mass,#total-mass",
+      "#inspector-content input,#inspector-content button,#inspector-content select,#contact-review button,#mass-link-list input,#distribute-mass,#total-mass",
     )
     .forEach((el) => (el.disabled = busy));
   for (const id of [
@@ -1414,8 +1420,35 @@ function showModelSummary() {
   hint.append(row, summary, next);
   content.replaceChildren(hint);
 }
+function showContactReview() {
+  renderContacts($("contact-review"), analysisReports.workspace, {
+    tr,
+    busy: loading || scanBusy,
+    joints: robot?.joints,
+    pick(name) {
+      if (loading || scanBusy || !robot?.links[name]) return;
+      selectLink(name);
+      const row = $("structure-tree").querySelector(".link-row.selected");
+      if (row?.hidden) {
+        $("part-search").value = "";
+        $("part-search").dispatchEvent(new Event("input"));
+      }
+      if (row) {
+        const tree = $("structure-tree");
+        tree.scrollTop += row.getBoundingClientRect().top -
+          tree.getBoundingClientRect().top - (tree.clientHeight - row.offsetHeight) / 2;
+      }
+      const panel = $("inspector-content");
+      panel.scrollTop = 0;
+      panel.scrollIntoView({ block: "nearest" });
+      if (hiddenLinks.has(name))
+        toast(tr("该零件已隐藏，可在检查器中显示", "Hidden link. Use the inspector to show it."));
+    },
+  });
+}
 function renderScanResults() {
   showModelSummary();
+  showContactReview();
   $("apply-ranges").classList.toggle("hidden", !rangeCandidates.size);
   const parts = [];
   if (analysisReports.selected)
@@ -1940,6 +1973,13 @@ function openInfo(kind) {
         : '<section class="help-callout"><h3>自动配置与状态</h3><p>载入模型后会自动检测；模型有碰撞网格时会扫描可动关节安全角度和末端六维空间。也可以点击<strong>一键配置 URDF</strong>重新运行。顶部状态显示“未配置、已配置、自动配置中、已自动配置”。“停止分析”会取消当前离散扫描，并恢复该次扫描开始前的关节姿态。要单独扫描某个关节，先选左侧 Link，再点右侧关联关节的扫描按钮。</p><h3>零件与关节设置</h3><p>选择 Link 后可修改 URDF 名称并恢复导入时名称，调节视觉透明度并恢复不透明。选择 Joint 后可编辑 XYZ 轴向、可选的速度与 effort 上限，或按碰撞几何扫描安全角度。未勾选或留空的 URDF 限制保持不设置。</p><h3>质量分配</h3><p>展开“总质量分配”，输入 kg 总质量，并勾选要参与分配的视觉网格 Link。工具按封闭网格体积分配总质量，并写入各 Link 的 inertial mass。缺少惯量张量时会用视觉网格包围盒估算；工程使用前请复核这些数值。</p></section>',
     );
   if (isHelp) {
+    const contacts = document.createElement("section");
+    contacts.className = "help-callout";
+    contacts.innerHTML = tr(
+      "<h3>定位组合干涉</h3><p>多个关节同时运动时仍可能碰撞。展开右侧安全范围结果里的「组合干涉」，点击任一零件名即可定位。高亮显示该零件在当前姿态的位置，隐藏的零件仍保持隐藏。每个冲突样本只统计最先检测到的一对。展开样本可查看各关节读数，工作台不会把模型切到碰撞姿态。</p>",
+      "<h3>Review combined motion</h3><p>Joints within their individual limits can still collide. Open Combined contacts in the scan results. Select either link to locate it at the current pose. Hidden parts stay hidden. Only the first contact per sample is counted. Expand a sample for joint readings without moving the robot into that pose.</p>",
+    );
+    $("info-content").append(contacts);
     const guide = document.createElement("section");
     guide.className = "help-callout";
     guide.innerHTML =
@@ -1956,6 +1996,32 @@ function openInfo(kind) {
       "<h3>ROS 2 / AI</h3><p>Review the root frame, collision pairs and blockers. Choose repairs and supply rated limits, preview changes, then apply and rescan. Undo with Ctrl+Z. Extract the ZIP under src in a ROS 2 workspace and follow the package README for RViz preview.</p><p>Expand AI assistant to copy a prompt or create a JSON template. Check and preview edits. Refresh stale revisions. Review names, parameters and reports before sharing with a third party.</p>",
     );
     $("info-content").prepend(section);
+  }
+  if (!isHelp) {
+    const logo = document.createElement("img");
+    logo.className = "about-logo";
+    logo.src = "/brand/vekiro.png";
+    logo.width = 2172;
+    logo.height = 724;
+    logo.alt = document.title;
+    const links = document.createElement("nav");
+    links.className = "about-links";
+    links.setAttribute("aria-label", tr("项目链接", "Project links"));
+    for (const [text, path] of [
+      ["GitHub", ""],
+      [tr("下载与更新", "Releases"), "/releases/latest"],
+      [tr("使用说明", "User guide"), "#readme"],
+    ]) {
+      const link = document.createElement("a");
+      link.href = homepage + path;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = text + " ↗";
+      links.append(link);
+    }
+    $("info-kicker").textContent = "VEKIRO / v" + version;
+    $("info-content").prepend(logo);
+    $("info-content").append(links);
   }
   $("info-dialog").showModal();
 }
@@ -2057,7 +2123,7 @@ function showIntegrationReceipt(appliedCount, skippedCount, validation) {
         c.linkA +
         " ↔ " +
         c.linkB +
-        tr(" 等，详见 JSON", " · see JSON"),
+        tr("，可在安全范围结果查看", " · see scan results"),
     );
   }
   for (const text of rows) {
@@ -2119,6 +2185,7 @@ function makeIntegrationOptions() {
     appliedJointCount: integrationSummary?.appliedCount || 0,
     skippedJointCount: integrationSummary?.skippedCount ?? joints.length,
     warnings: [...validation.errors, ...validation.warnings],
+    workspace: analysisReports.workspace,
     joints,
     rosTarget:
       $("integration-ros-target").value.trim() ||
@@ -2573,17 +2640,15 @@ async function loadGo2() {
       "thigh.dae",
     ];
     // Retain loaded assets like an imported project, even if the launcher exits.
-    const meshes = await readModelFile(async () => {
-      const [assets] = await Promise.all([
-        Promise.all(meshNames.map(async (name) => {
+    const meshes = await readModelFile(() =>
+      Promise.all(
+        meshNames.map(async (name) => {
           const response = await fetch("/robots/unitree-go2/dae/" + name);
           if (!response.ok) throw Error(name + " HTTP " + response.status);
           return new File([await response.blob()], name);
-        })),
-        unitreeNotices(),
-      ]);
-      return assets;
-    });
+        }),
+      ),
+    );
     const files = meshes.map((file) => ({
       relativePath: `go2_description/dae/${file.name}`,
       file,
@@ -3077,6 +3142,8 @@ const dictionary = {
   "末端 Link": "Tool link",
   "低差异关节空间采样包络；不表示包络内每个目标都可达。": "Sampled envelope only. Some targets inside may be unreachable.",
   "首个干涉对": "First contact",
+  "没有采到无干涉姿态": "No collision-free samples",
+  "无碰撞对，仅为运动学包络。": "No collision pairs. Kinematic envelope only.",
   "报告中的末端数量": "Tool frames in report",
   "为零质量固定坐标系；动力学导出时需与父刚体合并": "is a massless fixed frame. Merge with its parent for dynamics.",
   "总质量分配（按封闭网格体积比例）": "Allocate mass by closed mesh volume",
@@ -3153,6 +3220,7 @@ function applyLocale() {
   }
   $("brand-icon").parentElement.setAttribute("aria-label", document.title);
   showModelSummary();
+  showContactReview();
   translateNode(document.body);
   $("language-toggle").textContent = language === "en" ? "中文" : "English";
   $("language-toggle").title =

@@ -1,15 +1,18 @@
-![Vekiro Robotics Workbench](docs/vekiro.svg)
+<p align="center"><a href="docs/brand.md"><img src="public/brand/vekiro.png" alt="Vekiro Robotics Workbench" width="680"></a></p>
 
 # Vekiro 维刻机器人工作台
 
 打开 URDF 或一组 STL，配置关节和惯量，检查自碰撞，再把模型、网格和当前姿态一起带到 ROS 2。作者为 TechABJ（哔哩哔哩「理工阿白菌」）。
 
-Design a quadruped, inspect URDF models and export a ROS 2 workspace locally on Windows or Ubuntu.
+Design a quadruped, inspect URDF models and export a ROS 2 description package locally on Windows or Ubuntu.
+
+**Vekiro 2.0.1** · [Windows 快速启动](#windows-解压即用) · [Ubuntu 22.04](#ubuntu-2204-安装) · [组合干涉排查](docs/agent.md#检查多关节组合干涉)
 
 **界面语言 / Language** · 工作台顶部点 **English** 或 **中文** 即可切换。Linux 设备调试台右上角可单独切换，串口连接保持不变。Select **English** or **中文** in the top bar. The Linux device console has its own language switch. [English preview](docs/workbench-en.png)
 
+[**下载 Windows x64 免安装版**](https://github.com/Zeruik/vekiro/releases/download/v2.0.1/Vekiro-v2.0.1-windows-x64.zip) · [下载 Ubuntu 22.04 版](https://github.com/Zeruik/vekiro/releases/download/v2.0.1/vekiro_2.0.1-1_all.deb) · [Windows SHA-256 校验文件](https://github.com/Zeruik/vekiro/releases/download/v2.0.1/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/vekiro/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
 
-[**下载 Windows x64 免安装版**](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v2.0.0/Vekiro-v2.0.0-windows-x64.zip) · [下载 Ubuntu 22.04 版](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v2.0.0/vekiro_2.0.0-1_all.deb) · [Windows SHA-256 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v2.0.0/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
+**第一次运行**　解压 Windows ZIP，双击 `Vekiro.exe`。等待 Go2 自动扫描，展开右侧 **安全范围结果 → 组合干涉**。点击零件名定位，展开样本查看关节读数。每个冲突样本只记录最先检测到的一对。详见[读懂干涉报告](docs/agent.md#检查多关节组合干涉)。
 
 ![工作台载入宇树 Go2 并自动扫描关节和四足末端](docs/workbench.png)
 
@@ -31,10 +34,10 @@ Vekiro 2.0 延续原工作台的 .urdfw 工程格式。旧工程可直接打开�
 
 **[五路 IMU、双 ESP32、K230 视频和电机反馈接入教程](docs/sensors.md)** · 安装后运行 `vekiro-ros doctor` 检查环境，`vekiro-ros setup` 安装 ROS 2，`vekiro-ros configure` 选择设备，`vekiro-ros start` 接收数据。
 
-下载 [工作台安装包](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v2.0.0/vekiro_2.0.0-1_all.deb) 和 [Linux 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v2.0.0/SHA256SUMS-linux.txt)，在下载目录打开终端，校验通过后安装。
+下载 [工作台安装包](https://github.com/Zeruik/vekiro/releases/download/v2.0.1/vekiro_2.0.1-1_all.deb) 和 [Linux 校验文件](https://github.com/Zeruik/vekiro/releases/download/v2.0.1/SHA256SUMS-linux.txt)，在下载目录打开终端，校验通过后安装。
 
 ```bash
-sha256sum -c SHA256SUMS-linux.txt && sudo apt install ./vekiro_2.0.0-1_all.deb
+sha256sum -c SHA256SUMS-linux.txt && sudo apt install ./vekiro_2.0.1-1_all.deb
 vekiro
 ```
 
@@ -42,7 +45,7 @@ vekiro
 
 - `vekiro --draft` 打开四足尺寸编辑器，`vekiro --lab` 打开机器人实验室。
 - `vekiro --no-browser` 只启动本机服务并打印地址。
-- 工作台内置网页和示例，运行无需 Node.js 或 ROS。安装依赖可能需要联网。运行导出的 ROS 2 包需要单独配置 Humble。
+- 工作台内置网页和示例，运行无需 Node.js 或 ROS。安装依赖可能需要联网。运行导出的 ROS 2 包需要在目标系统单独配置相应的 ROS 2 环境。
 - 卸载执行 `sudo apt remove techabj-t1`。已导出的个人文件会保留。
 - 在 Ubuntu 22.04 x86-64 上进行自动测试。包中只有 Python 和静态资源，其他架构未验证。源码打包使用 Node.js 22、Python 3 和 dpkg，执行 `npm ci && npm run package:deb`。
 
@@ -54,7 +57,7 @@ vekiro
 
 ## Windows 解压即用
 
-1. 下载 `Vekiro-v2.0.0-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
+1. 下载 `Vekiro-v2.0.1-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
 2. 双击解压目录内的 **Vekiro.exe**。控制窗口会显示本机网址，默认浏览器会打开工作台。首次进入可直接用内置宇树 Go2 试跑。
 3. 使用中保留控制窗口。完成后先点 **保存工程** 下载 `.urdfw`，再点 **停止并退出** 或关闭控制窗口。仅关闭浏览器标签页时服务仍在运行。
 
@@ -63,7 +66,7 @@ vekiro
 本版 EXE 未做代码签名，Windows 可能提示未知发布者。请从本仓库的 Releases 下载，解压前可在下载目录用 PowerShell 算出 SHA-256，与上面的校验文件逐字对照。校验不符请勿运行。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\Vekiro-v2.0.0-windows-x64.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\Vekiro-v2.0.1-windows-x64.zip
 ```
 
 **Windows quick start** — Extract the portable ZIP, double-click `Vekiro.exe` and keep its window open. Click **English** for English. Save your project before closing the launcher. The offline workbench uses the default WebGL 2 browser. ROS 2 is needed only on the system where you build the exported package.
@@ -154,7 +157,7 @@ npm run test:win
 
 产物在 `.release/windows/`。验收从磁盘 ZIP 解压，在只保留系统路径的子进程中启动 EXE，核对服务与资源哈希，离线加载 Go2、扫描并导出，再检查关闭和端口占用。可在带默认浏览器的测试桌面上运行 `python scripts/test-desktop.py <解压后 EXE 路径>` 验证正常启动和退出。源码审计会另建允许发布的目录及清单，不包含本机运行记录。
 
-[GitHub Actions](https://github.com/Zeruik/techabj-robotics-workbench-t1/actions/workflows/ci.yml) 验证 Windows 成品和由其导出的 Go2 包。ROS 2 作业使用 [Jazzy ros-base 镜像](https://github.com/osrf/docker_images/tree/master/ros/jazzy/ubuntu/noble/ros-base)，运行 colcon、无界面 launch 和虚拟桌面 RViz，核对关节值、动态 TF、静态 TF 与模型描述，并保存可视化截图。该测试不覆盖实机。
+[GitHub Actions](https://github.com/Zeruik/vekiro/actions/workflows/ci.yml) 验证 Windows 成品和由其导出的 Go2 包。Windows 导出包分别在 Humble 和 Jazzy 测试，Ubuntu 导出包在 Humble 测试。ROS 2 作业使用对应的 ros-base 镜像，运行 colcon、无界面 launch 和虚拟桌面 RViz，核对关节值、动态 TF、静态 TF 与模型描述，并保存可视化截图。该测试不覆盖实机。
 
 ## 开源与许可
 

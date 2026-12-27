@@ -35,7 +35,7 @@ Name=Robotics Lab
 Name[zh_CN]=机器人实验室
 Exec=vekiro --lab
 """
-required = {"brand/techabj-mark.svg", "brand/techabj-mark-light.svg", "Draft-LICENSE.txt"}
+required = {"brand/techabj-mark.svg", "brand/techabj-mark-light.svg", "brand/vekiro.png", "Draft-LICENSE.txt"}
 required.update("robots/unitree-go2/" + part for part in [
     "LICENSE", "SOURCE.md", "go2_description.urdf",
     *[f"dae/{mesh}.dae" for mesh in "base hip thigh thigh_mirror calf calf_mirror foot".split()]
@@ -103,7 +103,7 @@ Maintainer: TechABJ <126167075+Zeruik@users.noreply.github.com>
 Installed-Size: {size}
 Depends: python3 (>= 3.10), xdg-utils, python3-tk, python3-serial
 Suggests: www-browser, modemmanager, can-utils
-Homepage: https://github.com/Zeruik/techabj-robotics-workbench-t1
+Homepage: https://github.com/Zeruik/vekiro
 Description: Vekiro local URDF and ROS 2 robot design workbench
  Includes Draft, the Go2 model and Robotics Lab. Uses a WebGL 2 browser.
 """)

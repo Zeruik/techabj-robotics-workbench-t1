@@ -2,7 +2,7 @@
 
 ## 直接接入 API
 
-使用 v2.0.0 的 Windows EXE 或 Ubuntu 安装包启动。源码开发服务器不包含 API 转发功能。打开左侧 **AI · 工程助手**。服务和模型名是可修改的示例，按账号实际权限填写。
+使用 [最新版本](https://github.com/Zeruik/vekiro/releases/latest) 的 Windows EXE 或 Ubuntu 安装包启动。源码开发服务器不包含 API 转发功能。打开左侧 **AI · 工程助手**。服务和模型名是可修改的示例，按账号实际权限填写。
 
 | 服务 | 协议 | 认证 |
 |---|---|---|
@@ -37,7 +37,7 @@
 
 ## 通过浏览器自动操作
 
-只在工作台自己的页面上下文中使用 `window.techabj`。下表按 API 版本 1 说明。桌面启动器仅提供静态文件，不提供远程控制、任意文件读取或系统命令接口。请只给可信的浏览器代理访问权限。能点击页面的代理也能点击确认按钮，页面预览无法替代操作者的授权约束。
+只在工作台自己的页面上下文中使用 `window.techabj`。下表按 API 版本 1 说明。桌面启动器提供网页资源、系统摘要和按需发起的模型请求。浏览器代理通过当前页面操作工作台，没有远程控制、任意文件读取或系统命令接口。请只给可信的浏览器代理访问权限。能点击页面的代理也能点击确认按钮，页面预览无法替代操作者的授权约束。
 
 | 方法 | 返回值与影响 |
 | --- | --- |
@@ -81,6 +81,29 @@ await (await download).saveAs("demo_description.zip");
 ```
 
 浏览器只支持点击时，可以使用 `#ros-open`、`#ros-recommend`、`#ros-preview`、`#agent-panel summary`、`#agent-plan`、`#agent-preview`、`#ros-result`、`#ros-apply`、`#ros-close`、`#ros-report` 和 `#ros-download`。`#ros-apply` 仅在有有效差异时启用。填写表单、修改文本或更换模型后需要重新预览。
+
+## 检查多关节组合干涉
+
+在页面中展开 **安全范围结果 → 组合干涉**。点零件名可在树和检查器里定位，展开样本可查看关节读数。视口会框出所选零件当前可见的几何体。隐藏状态、姿态和关节限位保持不变。如果当前模式没有可见几何，请切换视觉模型或碰撞体并检查小眼睛。
+
+在浏览器代理中，先等 `busy` 为 false。下面只读取模型，适合接在上面的等待步骤之后。
+
+```js
+const reviewContacts = await page.evaluate(() => {
+  const scan = window.techabj.inspect().analysis.workspace;
+  if (!scan?.comparisonPairs) return { checked: false };
+  return {
+    checked: true,
+    rejected: scan.collisionCount,
+    samples: scan.sampleCount,
+    pairs: scan.firstContacts.map(({ linkA, linkB, type, count, firstSample }) =>
+      ({ linkA, linkB, type, count, firstSample })),
+  };
+});
+console.log(reviewContacts);
+```
+
+`analysis.workspace.firstContacts` 同时保存在模型报告和 ROS 2 包的 `workbench.json`。每个被拒绝的样本仅记录检测顺序中的第一对，按零件和相交类型汇总。`firstSample` 从 1 开始，`pose` 是该样本的关节值副本。`surface` 表示表面相交，`containment` 表示实体包含。移动关节用米，转动关节用弧度。没有可比较碰撞对时，不能把零次碰撞解读为通过检查。不要把样本姿态用于驱动设备。
 
 ## 用两件 STL 建立关节
 

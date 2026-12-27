@@ -5,7 +5,106 @@ import { expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { unzipSync } from "fflate";
 
+async function checkWorkbench(page) {
+  const { homepage, version } = JSON.parse(readFileSync("package.json"));
+  await page.locator("#about-button").click();
+  await expect(page.locator("#info-kicker")).toContainText(version);
+  await expect(page.locator(".about-logo")).toHaveJSProperty(
+    "naturalWidth",
+    2172,
+  );
+  await expect(page.locator(".about-links a").first()).toHaveAttribute(
+    "href",
+    homepage,
+  );
+  await page.locator("#close-info").click();
+  const model = await page.evaluate(() => window.techabj.inspect());
+  const { safeCount, sampleCount, firstContacts, collisionCount } =
+    model.analysis.workspace;
+  assert.equal(safeCount + collisionCount, sampleCount);
+  assert.equal(
+    firstContacts.reduce((n, c) => n + c.count, 0),
+    collisionCount,
+  );
+  assert.ok(collisionCount > 0);
+  for (const hit of firstContacts) {
+    for (const name of [hit.linkA, hit.linkB]) {
+      assert.ok(model.links.some((link) => link.name === name));
+    }
+    assert.ok(hit.firstSample >= 1 && hit.firstSample <= sampleCount);
+    assert.deepEqual(
+      Object.keys(hit.pose).sort(),
+      Object.keys(model.pose).sort(),
+    );
+    assert.ok(
+      Object.values(hit.pose).every((values) => values.every(Number.isFinite)),
+    );
+  }
+  const review = page.locator("#contact-review");
+  await expect(review).toBeVisible();
+  await review.locator(":scope > summary").click();
+  await expect(review.locator("section")).toHaveCount(firstContacts.length);
+  await review.locator("section summary").first().click();
+  await expect(review.locator("dd")).toHaveCount(
+    Object.keys(model.pose).length,
+  );
+  await review.locator(":scope > summary").click();
+  console.log("Vekiro About and Go2 contact report passed", {
+    safeCount,
+    sampleCount,
+    collisionCount,
+  });
+}
+
+async function checkLegacyExport(page, project) {
+  // Do not prime the Go2 cache by loading the example on the second page.
+  const context = await page.context().browser().newContext();
+  const blank = await context.newPage();
+  try {
+    const origin = new URL(page.url()).origin;
+    await context.route("**/*", (route) => {
+      const url = route.request().url();
+      return url.startsWith(origin + "/") || /^(data|blob):/.test(url)
+        ? route.continue()
+        : route.abort();
+    });
+    await blank.goto(origin + "/?blank=1");
+    await blank.waitForFunction(() => !!window.techabj);
+    await context.setOffline(true);
+    await blank.locator("#project-picker").setInputFiles({
+      name: "techabj-t1.urdfw",
+      mimeType: "application/zip",
+      buffer: project,
+    });
+    await blank.waitForFunction(
+      () => window.techabj.status().loaded && !window.techabj.status().busy,
+      null,
+      { timeout: 90000 },
+    );
+    const [download] = await Promise.all([
+      blank.waitForEvent("download", { timeout: 90000 }),
+      blank.evaluate(() => window.techabj.exportRos2()),
+    ]);
+    const exported = unzipSync(readFileSync(await download.path()));
+    for (const file of ["LICENSE", "SOURCE.md"]) {
+      assert.deepEqual(
+        Buffer.from(exported["go2_description/" + file]),
+        readFileSync("public/robots/unitree-go2/" + file),
+      );
+    }
+    assert.equal(
+      Object.keys(exported).filter((p) => p.endsWith(".dae")).length,
+      7,
+    );
+  } finally {
+    await context.close();
+    await page.bringToFront();
+  }
+  console.log("Blank-tab offline project import and ROS 2 notices passed");
+}
+
 async function offlineExports(page) {
+  let project;
   const ctx = page.context();
   await ctx.setOffline(true);
   try {
@@ -14,7 +113,8 @@ async function offlineExports(page) {
       const pending = page.waitForEvent("download", { timeout: 60000 });
       await page.locator(button).click();
       const downloaded = await pending;
-      const files = unzipSync(readFileSync(await downloaded.path()));
+      const bytes = readFileSync(await downloaded.path());
+      const files = unzipSync(bytes);
       const paths = Object.keys(files);
       assert.equal(
         paths.filter((path) => path.endsWith(".dae") && files[path].length > 0)
@@ -23,16 +123,29 @@ async function offlineExports(page) {
       );
       if (button === "#ros-download") {
         assert.ok(files["go2_description/LICENSE"]?.length);
+        const report = JSON.parse(
+          Buffer.from(files["go2_description/workbench.json"]).toString("utf8"),
+        );
+        const inspected = await page.evaluate(() => window.techabj.inspect());
+        assert.deepEqual(
+          report.analysis.workspace.firstContacts,
+          inspected.analysis.workspace.firstContacts,
+        );
         await page.locator("#ros-close").click();
-      } else assert.ok(files["project.json"]?.length);
+      } else {
+        assert.ok(files["project.json"]?.length);
+        project = bytes;
+      }
     }
   } finally {
     await ctx.setOffline(false);
   }
   console.log("Go2 offline save and ROS 2 export passed");
+  await checkLegacyExport(page, project);
 }
 
 export async function testAI(page, platform) {
+  await checkWorkbench(page);
   const seen = [];
   const mock = createServer(async (req, res) => {
     let text = "";
@@ -163,7 +276,9 @@ export async function testAI(page, platform) {
     await expect(page).toHaveTitle("Vekiro Robotics Workbench");
     await expect(page.locator("#save-project")).toHaveText("Save project");
     await expect(page.locator("#scan-results")).not.toContainText("载入姿态");
-    await expect(page.locator("#integration-status")).toContainText("Automatic configuration");
+    await expect(page.locator("#integration-status")).toContainText(
+      "Automatic configuration",
+    );
     await expect(page.locator("#language-toggle")).toHaveText("中文");
     await ui("open").click();
     await expect(ui("send")).toHaveText("Send");
