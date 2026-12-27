@@ -120,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", action="version", version="TECHABJ T1 @VERSION@")
+    parser.add_argument("--version", action="version", version="Vekiro @VERSION@")
     parser.add_argument("--no-browser", action="store_true")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--draft", action="store_true")

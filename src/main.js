@@ -47,6 +47,7 @@ import {
   buildUnifiedPrompt,
 } from "./core/integration.js";
 import "./style.css";
+import "./vekiro.css";
 
 const $ = (id) => document.getElementById(id);
 let revision = "",
@@ -91,7 +92,7 @@ function createRenderer() {
     warning.className = "file-warning-card";
     warning.setAttribute("role", "alert");
     const title = document.createElement("h1");
-    title.textContent = "TECHABJ T1 · WebGL 2";
+    title.textContent = "Vekiro · WebGL 2";
     warning.append(title);
     for (const message of [
       "此浏览器无法创建三维视图。请在新版 Edge 或 Chrome 中打开控制窗口显示的网址，检查图形加速设置和显卡驱动后重试。",
@@ -121,10 +122,10 @@ const key = new DirectionalLight(0xfff4de, 2.6);
 key.position.set(3, -4, 7);
 key.castShadow = true;
 scene.add(key);
-const fill = new DirectionalLight(0x92b4ff, 0.75);
+const fill = new DirectionalLight(0xb9ccff, 0.75);
 fill.position.set(-4, 3, 4);
 scene.add(fill);
-const grid = new GridHelper(8, 40, 0x526779, 0x202c37);
+const grid = new GridHelper(8, 40, 0x8f6147, 0x41413f);
 grid.rotation.x = Math.PI / 2;
 grid.position.z = 0;
 scene.add(grid);
@@ -1915,8 +1916,8 @@ function openInfo(kind) {
   currentInfoKind = kind;
   const isHelp = kind === "help";
   $("info-kicker").textContent = isHelp
-    ? "TECHABJ / QUICK GUIDE"
-    : "TECHABJ / ABOUT";
+    ? "VEKIRO / QUICK GUIDE"
+    : "VEKIRO / ABOUT";
   $("info-title").textContent = isHelp
     ? language === "en"
       ? "Help"
@@ -1929,8 +1930,8 @@ function openInfo(kind) {
       ? `<p>Open a URDF file, or choose a folder containing the URDF and its mesh assets. The workbench can also load the included Unitree Go2 model. Imported files stay in this browser session.</p><ol><li><strong>Inspect the model.</strong> The left tree lists each Link and Joint. Click a Link in the tree or viewport to select it. Use its eye button to hide or show only that part.</li><li><strong>Configure a joint.</strong> Click a movable Joint in the tree, then use its slider or drag the robot in the viewport. Each URDF revolute joint has one rotation axis; the colored XYZ marker shows the selected joint frame. Multi-axis motion comes from a chain of joints.</li><li><strong>Check collision behavior.</strong> Collision geometry is read from each Link's URDF collision elements. Connected and fixed rigid parts are excluded as intended assemblies. With Collision Stop enabled, an intersecting pose is rejected, the last safe angle is restored, and the event appears in the expandable error log.</li><li><strong>Read automatic analysis.</strong> Scan Joint Safety Ranges samples each movable joint across its URDF limits while holding the other joints at their current pose. Scan End-Effector XYZ + Orientation samples joint-space poses and reports X, Y, Z, Roll, Pitch, and Yaw envelopes.</li><li><strong>Review or undo changes.</strong> Ctrl+Z undoes and Ctrl+Y redoes. The bottom configuration steps are snapshots; click a step to restore that pose. The start marker is the model's loaded pose.</li><li><strong>Edit source.</strong> Open URDF Source, edit the XML, then choose Apply &amp; Preview. Back to 3D View returns to the viewport while keeping unapplied edits in the editor.</li><li><strong>Export.</strong> Export Model downloads the URDF. Export Current Pose JSON saves joint values separately, because URDF does not store the current pose.</li><li><strong>Personalize the workspace.</strong> Use the top-right controls to switch light/dark theme and Chinese/English. About lists the TechABJ creator credit and model licenses. T1 is the first product generation.</li></ol><p class="dialog-note">Safety ranges and the six-axis workspace are discrete estimates. They do not prove collision-free motion between samples or inverse-kinematics reachability for every target pose.</p>`
       : `<p>打开 URDF 文件，或选择同时包含 URDF 与网格资源的文件夹。也可以载入内置的宇树 Go2 描述。导入的文件只在当前浏览器会话中处理。</p><ol><li><strong>查看模型。</strong>左侧结构树列出 Link 和 Joint。点击树中的 Link 或三维模型上的零件即可选中；用对应的小眼睛只隐藏或显示这个零件。</li><li><strong>配置关节。</strong>点击结构树中的可动 Joint，再拖动滑块或在视口中拖动机器人。URDF 的每个转动关节只有一条旋转轴；彩色 XYZ 标记显示选中关节坐标系。多轴运动由多个关节串联完成。</li><li><strong>检查干涉。</strong>碰撞几何从每个 Link 的 URDF collision 元素读取。直接相连的零件和固定连接形成的刚性组件会作为装配整体排除。开启“干涉停测”后，发生相交的姿态会被拒绝并恢复到上个安全角度，事件会记录在可展开的错误日志中。</li><li><strong>理解扫描结果。</strong>“扫描全部安全范围”在当前其他关节姿态不变的条件下，逐个扫描每个可动关节的 URDF 限位。“扫描末端 XYZ + 姿态”对关节空间姿态采样，给出 X、Y、Z、Roll、Pitch、Yaw 六个方向的包络。</li><li><strong>复查或撤销。</strong>Ctrl+Z 撤销，Ctrl+Y 重做。底部配置步骤是姿态快照；点击某一步可恢复该状态。起点代表模型载入时的姿态。</li><li><strong>编辑源码。</strong>打开“URDF 源码”后修改 XML，再点“应用并预览”。“返回三维视图”会回到视口，同时保留尚未应用的源码修改。</li><li><strong>导出。</strong>“导出模型”下载 URDF；“导出当前姿态 JSON”单独保存关节角度，因为 URDF 文件本身不保存当前姿态。</li><li><strong>调整界面。</strong>右上角可切换浅色/深色主题和中/英文。关于页面介绍 TechABJ 创作者署名与模型许可。T1 是第一代产品版本。</li></ol><p class="dialog-note">关节安全范围和六维空间是离散采样估算，不代表采样点之间一定无干涉，也不证明任意目标姿态都能通过逆运动学达到。</p>`
     : language === "en"
-      ? '<p><strong>TECHABJ T1 Robotics Workbench</strong> is the first product generation: a local tool for configuring, viewing, and checking robot descriptions, created by 理工阿白菌.</p><p>Creator / Bilibili: <strong>理工阿白菌</strong> (TechABJ)</p><p>Copyright © 2026 TechABJ. Project code: MIT License. The built-in Unitree Go2 model has its own license and source notice in the model directory.</p><p class="dialog-note">Offline by default. AI requests can include model parameters after confirmation.</p>'
-      : '<p><strong>TECHABJ T1 机器人工作台</strong> 是第一代产品，由理工阿白菌制作，提供本地机器人描述配置、可视化和安全范围检查。</p><p>作者 / Bilibili：<strong>理工阿白菌</strong>（TechABJ）</p><p>版权所有 © 2026 TechABJ。项目代码使用 MIT License。内置 Unitree Go2 模型及其独立许可与来源见模型目录说明。</p><p class="dialog-note">默认本地运行。确认发送 AI 请求时可附带模型参数。</p>';
+      ? '<p><strong>Vekiro Robotics Workbench</strong> is a local tool for configuring, viewing, and checking robot descriptions, created by 理工阿白菌.</p><p>Creator / Bilibili: <strong>理工阿白菌</strong> (TechABJ)</p><p>Copyright © 2026 TechABJ. Project code: MIT License. The built-in Unitree Go2 model has its own license and source notice in the model directory.</p><p class="dialog-note">Offline by default. AI requests can include model parameters after confirmation.</p>'
+      : '<p><strong>Vekiro 维刻机器人工作台</strong> 由理工阿白菌制作，提供本地机器人描述配置、可视化和安全范围检查。</p><p>作者 / Bilibili：<strong>理工阿白菌</strong>（TechABJ）</p><p>版权所有 © 2026 TechABJ。项目代码使用 MIT License。内置 Unitree Go2 模型及其独立许可与来源见模型目录说明。</p><p class="dialog-note">默认本地运行。确认发送 AI 请求时可附带模型参数。</p>';
   if (isHelp)
     $("info-content").insertAdjacentHTML(
       "afterbegin",
@@ -2426,7 +2427,7 @@ async function saveProject() {
   button.disabled = true;
   try {
     const zip = await packProject(configSnapshot(), meshFiles);
-    download("techabj-t1.urdfw", zip, "application/zip");
+    download("Vekiro.urdfw", zip, "application/zip");
     dirty = false;
     const message = tr("工程与网格已打包，请检查下载", "Project packaged. Check your downloads.");
     setStatus(message);
@@ -2802,7 +2803,7 @@ $("copy-integration").addEventListener("click", async () => {
 $("download-integration").addEventListener("click", () => {
   if (!integrationGuide) return;
   download(
-    "T1-ROS-Gazebo-PyTorch-实施指南.md",
+    "Vekiro-ROS-Gazebo-PyTorch-实施指南.md",
     integrationGuide,
     "text/markdown;charset=utf-8",
   );
@@ -3142,9 +3143,9 @@ function translateNode(node) {
 function applyLocale() {
   resolution.localize();
   document.documentElement.lang = language === "en" ? "en" : "zh-CN";
-  const product = tr("机器人工作台", "Robotics Workbench");
+  const product = tr("维刻机器人工作台", "Robotics Workbench");
   $("product-name").textContent = product;
-  document.title = "TECHABJ T1 " + product;
+  document.title = "Vekiro " + product;
   if (currentName === "Unitree Go2 · 官方描述")
     $("model-name").textContent = tr(currentName, "Unitree Go2 · official model");
   if (robotDoc && integrationSummary && !$("confirm-integration").classList.contains("hidden")) {
@@ -3173,10 +3174,12 @@ function applyLocale() {
 function applyTheme() {
   requestRender();
   document.body.classList.toggle("light-mode", theme === "light");
-  scene.background.set(theme === "light" ? "#e5ebef" : "#0a0e13");
+  scene.background.set(theme === "light" ? "#f1efe9" : "#1c1d1f");
+  grid.material.transparent = true;
+  grid.material.opacity = theme === "light" ? 0.22 : 0.54;
   $("theme-color")?.setAttribute(
     "content",
-    theme === "light" ? "#eef2f5" : "#07090d",
+    theme === "light" ? "#f8f7f2" : "#151516",
   );
   $("brand-icon").src =
     theme === "light"

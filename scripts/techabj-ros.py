@@ -265,7 +265,7 @@ def configure(path):
     with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as f:
         json.dump(cfg, f, indent=2)
     os.replace(f.name, path)
-    print(path, "已保存。运行 techabj-ros start")
+    print(path, "已保存。运行 vekiro-ros start")
 
 
 def main():
@@ -294,7 +294,7 @@ def main():
     if not os.getenv("ROS_DISTRO") or not shutil.which("ros2"):
         script = Path("/opt/ros", DISTRO, "setup.bash")
         if not script.exists() or os.getenv("T1_SOURCED"):
-            raise SystemExit("Run techabj-ros setup first")
+            raise SystemExit("Run vekiro-ros setup first")
         os.environ["T1_SOURCED"] = "1"
         os.execv("/bin/bash", ["bash", "-c", 'source "$1" && shift && exec "$@"', "t1", str(script),
                                "/usr/bin/python3", "-s", *sys.argv])

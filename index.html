@@ -7,9 +7,9 @@
     <link rel="icon" type="image/svg+xml" href="/brand/techabj-mark.svg" />
     <meta
       name="description"
-      content="TechABJ 的本地机器人模型配置与安全范围工作台"
+      content="Vekiro · 本地机器人模型配置与安全范围工作台"
     />
-    <title>TECHABJ T1 机器人工作台</title>
+    <title>Vekiro 维刻机器人工作台</title>
     <script>
       if (location.protocol === "file:")
         document.documentElement.dataset.localFile = "";
@@ -83,7 +83,7 @@
   <body>
     <main id="file-open-warning" role="alert">
       <section class="file-warning-card">
-        <div class="file-warning-brand">TECHABJ · ROBOTICS WORKBENCH · T1</div>
+        <div class="file-warning-brand">VEKIRO · ROBOTICS WORKBENCH</div>
         <h1>请通过本地启动器打开工作台</h1>
         <p>
           这个页面不能直接从文件夹运行。当前使用的是浏览器文件模式，3D
@@ -91,7 +91,7 @@
         </p>
         <ol>
           <li>关闭这个页面，回到项目文件夹。</li>
-          <li>免安装版请解压并双击 TECHABJ-T1.exe。以下步骤仅适用于源码版。</li>
+          <li>免安装版请解压并双击 Vekiro.exe。以下步骤仅适用于源码版。</li>
           <li>源码版首次运行请先按 README 安装 Node.js 22.12+ 与项目依赖。</li>
           <li>
             双击 <code>启动.bat</code>；启动器会检查服务并打开正确的本地地址。
@@ -105,13 +105,13 @@
     </main>
     <div class="app-shell">
       <header class="topbar">
-        <a class="brand" href="#" aria-label="TechABJ Robotics Workbench 首页"
+        <a class="brand" href="#" aria-label="Vekiro 首页"
           ><img
             class="brand-mark"
             id="brand-icon"
             src="/brand/techabj-mark.svg"
             alt=""
-          /><span data-no-translate>TECHABJ T1 <b id="product-name">机器人工作台</b></span></a
+          /><span data-no-translate>Vekiro<b id="product-name">维刻机器人工作台</b></span></a
         >
         <div class="topbar-center">
           <span class="status-pill"
@@ -195,6 +195,7 @@
             <div class="empty-state">导入 URDF 或打开示例</div>
           </div>
           <div class="sidebar-bottom">
+            <div class="studio-caption" data-no-translate>TOOLKIT</div>
             <button class="button button-outline" id="ai-open">AI · 工程助手</button>
             <button class="button button-outline" id="lab-open">ROS 2 · 模板</button>
             <button id="draft-open" class="button button-outline">Draft · 四足设计</button>
@@ -317,7 +318,7 @@
               ><span class="timeline-shortcuts"
                 >点击节点可恢复 · Ctrl+Z 撤销 · Ctrl+Y 重做</span
               ><span class="timeline-copyright"
-                >T1 · © 2026 TechABJ · 理工阿白菌</span
+                >Vekiro · © 2026 TechABJ · 理工阿白菌</span
               >
             </div>
             <div
@@ -515,7 +516,7 @@
         data-no-translate
       >
         <div class="dialog-top">
-          <span>TECHABJ / T1 &nbsp; · &nbsp; ROS 2</span>
+          <span>VEKIRO &nbsp; · &nbsp; ROS 2</span>
           <button id="ros-close" class="icon-button" aria-label="Close / 关闭">
             ×
           </button>
@@ -651,7 +652,7 @@
       </dialog>
       <dialog id="info-dialog" class="info-dialog">
         <div class="dialog-top">
-          <span id="info-kicker">TECHABJ / GUIDE</span
+          <span id="info-kicker">VEKIRO / GUIDE</span
           ><button id="close-info" class="icon-button" aria-label="关闭">
             ×
           </button>

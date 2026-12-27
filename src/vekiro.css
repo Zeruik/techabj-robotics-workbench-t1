@@ -1,0 +1,447 @@
+/* Vekiro · ceramic surfaces, graphite tooling and an orange pivot. */
+body,
+body.light-mode {
+  --bg: #141415;
+  --panel: #191a1c;
+  --panel2: #222326;
+  --line: #343539;
+  --muted: #aaa9a5;
+  --soft: #cdccc8;
+  --ink: #f6f5f0;
+  --signal: #ff602a;
+  --green: #ff956e;
+  --orange: #ffb268;
+  --tint: #39261f;
+  --rim: #75422e;
+  --mono: "Cascadia Mono", Consolas, monospace;
+  font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  scrollbar-color: #5b5b5d var(--panel);
+  scrollbar-width: thin;
+}
+body.light-mode {
+  --bg: #f1efe9;
+  --panel: #fcfbf8;
+  --panel2: #f4f2ec;
+  --line: #dad8d1;
+  --muted: #676762;
+  --soft: #4f504b;
+  --ink: #20211f;
+  --signal: #ff622b;
+  --green: #ab350a;
+  --orange: #9d4a12;
+  --tint: #ffeadf;
+  --rim: #e5a68b;
+  scrollbar-color: #c9c5bd #f7f6f1;
+}
+body * {
+  scrollbar-width: thin;
+  scrollbar-color: inherit;
+}
+body .app-shell,
+body .viewport-column {
+  background: var(--bg);
+}
+body
+  .app-shell
+  :is(
+    .sidebar,
+    .inspector,
+    .topbar,
+    .timeline-bar,
+    .viewport-toolbar,
+    .analysis-options,
+    .viewport-footer,
+    .export-card,
+    .scan-results-wrap
+  ) {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--line);
+}
+body .app-shell .topbar {
+  padding-inline: 18px;
+  gap: 8px 16px;
+  min-height: 64px;
+}
+body .app-shell .brand {
+  gap: 9px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 23px;
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+body .app-shell .brand b {
+  margin-left: 12px;
+  letter-spacing: 0.035em;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  vertical-align: middle;
+}
+body .app-shell .brand-mark {
+  width: 35px;
+  height: 35px;
+}
+body .app-shell .topbar-center {
+  font-size: 11px;
+  gap: 8px;
+  min-width: 216px;
+}
+body .app-shell .status-pill,
+body .app-shell .hud-chip {
+  background: transparent;
+  color: var(--muted);
+  font: 10px var(--mono);
+  letter-spacing: 0.06em;
+  border: none;
+  padding: 4px;
+}
+body .app-shell .live-dot,
+body .app-shell .hud-chip i {
+  background: #46bd91;
+  box-shadow: none;
+}
+body
+  .app-shell
+  :is(
+    .config-state,
+    .integration-badge,
+    .timeline-step.active,
+    .tree-row.selected,
+    .tree-row.link-row.selected,
+    .robot-glyph
+  ) {
+  background: var(--tint);
+  color: var(--green);
+  border-color: var(--rim);
+}
+body
+  .app-shell
+  :is(
+    .side-heading,
+    .export-card-title,
+    .model-overview,
+    .robot-card strong,
+    .timeline-heading,
+    .integration-section-title
+  ) {
+  color: var(--ink);
+  font-weight: 600;
+}
+body .app-shell .side-heading {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+body .app-shell .side-heading > span:first-child:before {
+  content: "";
+  display: inline-block;
+  margin: 0 9px 1px 0;
+  width: 4px;
+  height: 12px;
+  vertical-align: middle;
+  background: var(--signal);
+  border-radius: 2px;
+}
+body .app-shell :is(.tree-caption, .studio-caption, .tiny-label) {
+  font: 600 10px/1.5 var(--mono);
+  letter-spacing: 0.13em;
+  color: var(--muted);
+}
+.studio-caption {
+  margin-bottom: 8px;
+}
+body
+  .app-shell
+  :is(
+    .robot-card,
+    .integration-card,
+    .property-card,
+    .timeline-step,
+    .mass-settings,
+    .joint-scan-result,
+    .integration-options,
+    .toast
+  ) {
+  background: var(--panel2);
+  color: var(--ink);
+  border-color: var(--line);
+  border-radius: 9px;
+}
+body .app-shell .robot-glyph {
+  font-size: 20px;
+}
+body .app-shell .robot-card {
+  padding: 12px 10px;
+}
+body .app-shell .tree-row {
+  color: var(--soft);
+  font-size: 11px;
+}
+body .app-shell .tree-row:hover {
+  background: var(--panel2);
+  color: var(--ink);
+}
+body
+  .app-shell
+  :is(
+    .tree-icon,
+    .tree-row.joint .tree-icon,
+    .sample-link,
+    .property-title,
+    .axis-label
+  ) {
+  color: var(--green);
+}
+body
+  .app-shell
+  :is(
+    .tree-badge,
+    .robot-card small,
+    .side-note,
+    .search-label,
+    .timeline-copyright,
+    .hud-help,
+    .tiny-label,
+    .field-label,
+    .timeline-shortcuts
+  ) {
+  color: var(--muted);
+}
+body
+  .app-shell
+  :is(
+    .scan-results,
+    .validation-summary,
+    .integration-receipt,
+    .integration-status,
+    .integration-note,
+    .property-sub,
+    .analysis-options label,
+    .viewport-footer
+  ) {
+  color: var(--soft);
+  font-size: 11px;
+}
+body .app-shell .scan-results {
+  font: 10.5px/1.68 var(--mono);
+}
+body
+  .app-shell
+  :is(
+    .sidebar-bottom,
+    .timeline-bar,
+    .structure-tree,
+    .inspector-content,
+    .side-heading,
+    .view-tabs
+  ) {
+  border-color: var(--line);
+}
+body .app-shell .view-tabs .tab {
+  font-size: 12px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+body .app-shell .view-tabs .tab.active {
+  color: var(--ink);
+  border-color: var(--signal);
+  font-weight: 650;
+}
+body
+  :is(.app-shell, dialog)
+  :is(
+    .button,
+    .utility-link,
+    .icon-button,
+    .timeline-step,
+    #ros-open,
+    #ai-open,
+    .render-scale select
+  ),
+body #t1-ai button:not(.button) {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--soft);
+  background: var(--panel2);
+  font-weight: 500;
+  box-shadow: none;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+body .app-shell .topbar-actions .button {
+  white-space: nowrap;
+}
+body
+  .app-shell
+  .topbar-actions
+  :is(
+    .utility-link,
+    #undo-config,
+    #redo-config,
+    #theme-toggle,
+    #language-toggle
+  ) {
+  background: transparent;
+  border-color: transparent;
+}
+body
+  :is(.app-shell, dialog)
+  :is(
+    .button,
+    .utility-link,
+    .icon-button,
+    .timeline-step,
+    #ros-open,
+    #ai-open
+  ):hover:not(:disabled),
+body #t1-ai button:not(.button):hover {
+  border-color: var(--rim);
+  color: var(--green);
+  background: var(--tint);
+}
+body .app-shell :is(#ai-open, #ros-open, .timeline-step.active),
+body dialog .lab-options button[aria-pressed="true"] {
+  color: var(--green);
+  background: var(--tint);
+  border-color: var(--rim);
+}
+body .app-shell .sidebar-bottom :is(#lab-open, #draft-open, #ai-open) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  padding: 8px 12px;
+  min-height: 34px;
+}
+body .app-shell .sidebar-bottom .button:after {
+  content: "↗";
+  font: 14px var(--mono);
+  opacity: 0.7;
+}
+body
+  :is(.app-shell, dialog)
+  :is(.button-primary, .button-primary:hover:not(:disabled)),
+body .app-shell #export-urdf, body .app-shell #export-urdf:hover, body dialog button.button-primary, body #t1-ai #ai-send {
+  background: var(--signal);
+  color: #171514;
+  font-weight: 700;
+  border-color: transparent;
+}
+body .app-shell #toggle-collision.active {
+  color: var(--ink);
+  background: var(--panel2);
+  border-color: var(--rim);
+}
+body
+  :is(.app-shell, dialog)
+  :is(
+    input:not([type="range"], [type="checkbox"]),
+    textarea,
+    select,
+    .number-field
+  ),
+body #t1-ai :is(input:not([type="checkbox"]), select, textarea, pre) {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--ink);
+  border-radius: 7px;
+}
+body
+  :is(.app-shell, dialog)
+  :is(input, button, textarea, select):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+body :is(dialog.info-dialog, dialog.draft-studio, dialog.lab-dialog, #t1-ai) {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 15px;
+  box-shadow: 0 28px 100px #0006;
+}
+body
+  dialog
+  :is(
+    .dialog-top,
+    .dialog-footer,
+    header,
+    footer,
+    .draft-controls,
+    .lab-dims,
+    .ros-actions
+  ) {
+  border-color: var(--line);
+}
+body dialog :is(.dialog-top, .dialog-top span, h3, summary) {
+  color: var(--green);
+}
+body
+  dialog
+  :is(
+    .dialog-content,
+    .dialog-content p,
+    .draft-controls,
+    .lab-dims label,
+    small,
+    .ros-actions label
+  ) {
+  color: var(--soft);
+}
+body #t1-ai header {
+  background: var(--panel2);
+  border-bottom: 1px solid var(--line);
+}
+body #t1-ai #ai-answer {
+  border-left: 3px solid var(--signal);
+}
+body .app-shell .viewport-hud {
+  color: var(--soft);
+}
+body .app-shell .render-scale select {
+  background: var(--panel);
+  color: var(--ink);
+}
+body .app-shell .timeline-step.active {
+  color: var(--green);
+  border-color: var(--rim);
+  background: var(--tint);
+}
+body input[type="checkbox"],
+body input[type="range"] {
+  accent-color: var(--signal);
+}
+@media (max-width: 1350px) {
+  body .app-shell .topbar {
+    gap: 6px 10px;
+    padding-inline: 12px;
+  }
+  body .app-shell .brand {
+    font-size: 20px;
+  }
+  body .app-shell .brand-mark {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-height: 760px) {
+  .studio-caption {
+    display: none;
+  }
+  body .app-shell .sidebar-bottom :is(#lab-open, #draft-open, #ai-open) {
+    min-height: 30px;
+    padding: 6px 10px;
+  }
+}
+@media (max-width: 850px) {
+  body .app-shell .topbar-center {
+    min-width: 0;
+  }
+  body .app-shell .topbar {
+    padding: 8px;
+  }
+}

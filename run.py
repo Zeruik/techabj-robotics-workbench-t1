@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Portable, localhost-only lifecycle controller for Robotics Workbench T1."""
+"""Portable, localhost-only lifecycle controller for Vekiro Robotics Workbench."""
 from __future__ import annotations
 
 import argparse
@@ -369,7 +369,7 @@ def launcher_lock():
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Robotics Workbench T1 本地服务控制器")
+    parser = argparse.ArgumentParser(description="Vekiro Robotics Workbench 本地服务控制器")
     sub = parser.add_subparsers(dest="action", required=True)
     command = sub.add_parser("start", help="启动网页并打开浏览器")
     command.add_argument("--no-browser", action="store_true", help="只启动服务")

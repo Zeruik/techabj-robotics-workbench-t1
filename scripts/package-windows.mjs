@@ -149,8 +149,8 @@ write(
     'BLOCK "040904b0"',
     "BEGIN",
     'VALUE "CompanyName", "TechABJ"',
-    'VALUE "ProductName", "TECHABJ T1 Robotics Workbench"',
-    'VALUE "FileDescription", "TECHABJ T1 Robotics Workbench Portable"',
+    'VALUE "ProductName", "Vekiro Robotics Workbench"',
+    'VALUE "FileDescription", "Vekiro Robotics Workbench Portable"',
     'VALUE "FileVersion", "' + version + '"',
     'VALUE "ProductVersion", "' + version + '"',
     'VALUE "LegalCopyright", "Copyright (c) 2026 TechABJ"',
@@ -174,7 +174,7 @@ run("windres", [
   "-o",
   "resource_windows_amd64.syso",
 ]);
-const binary = "TECHABJ-T1.exe";
+const binary = "Vekiro.exe";
 run(go, [
   "build",
   "-trimpath",
@@ -188,7 +188,7 @@ run(go, [
   binary,
   ".",
 ]);
-const name = "TECHABJ-T1-v" + version + "-windows-x64";
+const name = "Vekiro-v" + version + "-windows-x64";
 const exe = readFileSync(join(work, binary));
 const metadata = execFileSync(go, ["version", "-m", binary], {
   cwd: work,

@@ -21,7 +21,7 @@ import { chromium } from "@playwright/test";
 process.chdir(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
 assert.equal(process.platform, "win32");
 const { version } = JSON.parse(readFileSync("package.json"));
-const name = "TECHABJ-T1-v" + version + "-windows-x64";
+const name = "Vekiro-v" + version + "-windows-x64";
 const archive = resolve(process.argv[2] || ".release/windows/" + name + ".zip");
 const bytes = readFileSync(archive);
 const hash = (b) => createHash("sha256").update(b).digest("hex");
@@ -34,7 +34,7 @@ const manifest = JSON.parse(strFromU8(contents[name + "/manifest.json"]));
 assert.equal(manifest.version, version);
 assert.equal(manifest.name, name);
 const expected = [
-  "TECHABJ-T1.exe",
+  "Vekiro.exe",
   "START-HERE.txt",
   "LICENSE.txt",
   "licenses/Draft.txt",
@@ -62,8 +62,8 @@ for (const [p, b] of Object.entries(contents)) {
   mkdirSync(dirname(join(temp, p)), { recursive: true });
   writeFileSync(join(temp, p), b);
 }
-const exe = join(root, "TECHABJ-T1.exe");
-const source = contents[name + "/TECHABJ-T1.exe"];
+const exe = join(root, "Vekiro.exe");
+const source = contents[name + "/Vekiro.exe"];
 const pe = Buffer.from(source);
 assert.equal(pe.subarray(0, 2).toString(), "MZ");
 const start = pe.readUInt32LE(60);

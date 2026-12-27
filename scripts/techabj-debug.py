@@ -50,10 +50,23 @@ class Console:
         self.english = False
         self.raw_cell = "4G / LTE"
         self.cell = tk.StringVar(value="4G / LTE")
-        root.title("TECHABJ T1   /   设备调试台")
+        root.title("Vekiro   /   设备调试台")
         root.geometry("940x580")
         root.minsize(850, 450)
-        root.configure(padx=16, pady=12)
+        root.configure(padx=16, pady=12, background="#191a1c")
+        style = ttk.Style(root)
+        style.theme_use("clam")
+        style.configure(".", background="#191a1c", foreground="#f6f5f0", bordercolor="#434344",
+                        lightcolor="#343539", darkcolor="#343539", focuscolor="#ff602a")
+        style.configure("TButton", background="#303032", padding=(5, 5), width=-7)
+        style.map("TButton", background=[("active", "#73402d")])
+        style.map("TCheckbutton", background=[("active", "#303032")])
+        style.configure("TEntry", fieldbackground="#f6f4ec", foreground="#191918", padding=4)
+        style.configure("TCombobox", fieldbackground="#f6f4ec", foreground="#191918", arrowsize=13)
+        style.map("TCombobox", fieldbackground=[("readonly", "#f6f4ec")], foreground=[("readonly", "#191918")])
+        style.configure("Brand.TLabel", foreground="#ff8255", font=("DejaVu Sans", 16, "bold"))
+        style.configure("Accent.TButton", background="#ff602a", foreground="#171514")
+        style.map("Accent.TButton", background=[("active", "#ff946d")])
 
         def row():
             bar = ttk.Frame(root)
@@ -71,6 +84,7 @@ class Console:
             return item
 
         top = row()
+        ttk.Label(top, text="Vekiro", style="Brand.TLabel").pack(side="left", padx=(0, 16))
         self.lang = ttk.Button(top, text="English", command=self.switch_language)
         self.lang.pack(side="right")
         self.refresh = button(top, "检查 4G", self.probe)
@@ -83,11 +97,12 @@ class Console:
         self.format = combo(bar, self.fmt, ["8N1", "8E1", "8O1", "8N2"], 5)
         self.rescan = button(bar, "扫描", self.scan)
         self.toggle = button(bar, "连接", self.connect)
+        self.toggle.configure(style="Accent.TButton")
         options = row()
         ttk.Checkbutton(options, text="显示位置", variable=self.location, command=self.clear).pack(side="left")
         button(options, "清空", self.clear)
         ttk.Label(options, textvariable=self.status).pack(side="right")
-        self.log = ScrolledText(root, bg="#101b29", fg="#b6eddd", font=("TkFixedFont", 11),
+        self.log = ScrolledText(root, bg="#111112", fg="#f0e7db", font=("TkFixedFont", 11),
                                 padx=10, pady=8, relief="flat", state="disabled")
         # Reserve space for the controls below, even at the minimum window size.
         self.log.configure(height=4, width=30)
@@ -127,7 +142,7 @@ class Console:
 
     def switch_language(self, save=True):
         self.english = not self.english
-        self.root.title("TECHABJ T1   /   " + self.tr("设备调试台"))
+        self.root.title("Vekiro   /   " + self.tr("设备调试台"))
         self.lang.configure(text="中文" if self.english else "English")
         for widget, label in self.labels:
             widget.configure(text=self.tr(label))

@@ -178,7 +178,7 @@ func controlWindow(noBrowser bool) {
 		child, _, _ := create.Call(0, uintptr(unsafe.Pointer(wide(kind))), uintptr(unsafe.Pointer(wide(caption))), 0x50000000|style, x, y, w, h, hwnd, id, instance, 0)
 		user.NewProc("SendMessageW").Call(child, 0x30, font, 1)
 	}
-	add("STATIC", "TECHABJ    /    ROBOTICS WORKBENCH    ·    T1    /    "+version, 22, 18, 418, 20, 0, 0)
+	add("STATIC", "VEKIRO    /    ROBOTICS WORKBENCH    /    "+version, 22, 18, 418, 20, 0, 0)
 	add("EDIT", appURL, 22, 46, 414, 24, 100, 0x00810880)
 	add("STATIC", "等待浏览器，未自动打开可复制上方地址。 / Waiting for browser", 22, 80, 428, 24, 103, 0)
 	add("STATIC", "关闭本窗口将停止服务，请先保存工程。  Save before closing.", 22, 108, 428, 24, 0, 0)
@@ -209,13 +209,13 @@ func controlWindow(noBrowser bool) {
 func main() {
 	runtime.LockOSThread()
 	kernel.NewProc("SetDefaultDllDirectories").Call(0x800) // LOAD_LIBRARY_SEARCH_SYSTEM32
-	title = "TECHABJ T1 " + version
+	title = "Vekiro " + version
 	exe, err := os.Executable()
 	if err != nil {
 		message("Cannot locate application")
 		os.Exit(1)
 	}
-	className = fmt.Sprintf("TECHABJ.T1.%x", sha256.Sum256([]byte(strings.ToLower(exe)+version)))
+	className = fmt.Sprintf("Vekiro.%x", sha256.Sum256([]byte(strings.ToLower(exe)+version)))
 	mode := ""
 	if len(os.Args) > 1 {
 		mode = os.Args[1]

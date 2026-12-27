@@ -1,7 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TECHABJ T1">
-  <rect x="1" y="1" width="62" height="62" rx="13" fill="#030932" stroke="#355572" stroke-width="1.5"/>
-  <path fill="#f9fbff" d="M10 17h33l-7.6 9H31v16l7 8H21V26H10z"/>
-  <circle cx="28" cy="46" r="2.6" fill="#030932"/>
-  <circle cx="28" cy="46" r="1" fill="#f9fbff"/>
-  <path fill="#05eddb" d="M45.5 17H54v33H44V30l-3.5 4H31z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Vekiro">
+  <rect width="64" height="64" rx="15" fill="#191918"/>
+  <path fill="#ff602a" fill-rule="evenodd" d="M8 21H18Q20 21 21 23L30 41 44 13Q45 11 47 11H56Q59 11 58 14L39 51A11 11 0 0 1 20 51L6 24Q5 21 8 21ZM33.5 48a4 4 0 1 0-8 0 4 4 0 1 0 8 0Z"/>
 </svg>

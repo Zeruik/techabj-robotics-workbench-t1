@@ -7,7 +7,7 @@ export function openLab(tr, apply) {
   d.className = "info-dialog lab-dialog";
   d.dataset.noTranslate = "";
   d.setAttribute("aria-label", "ROS 2 Lab");
-  d.innerHTML = `<div class="dialog-top">TECHABJ / ROS 2 LAB<button class="icon-button" aria-label="Close">×</button></div>
+  d.innerHTML = `<div class="dialog-top">VEKIRO / ROS 2 LAB<button class="icon-button" aria-label="Close">×</button></div>
  <h2>${tr("从机器人模板开始", "Start from a robot template")}</h2>
  <div class="lab-options"></div><p></p><div class="lab-dims"></div>
  <div class="lab-note">${tr("尺寸单位为 mm。质量、惯量和关节限位均为演示值。请勿用于穿戴或驱动设备。", "Dimensions in mm. Example mass, inertia and limits. Do not use for wear or actuation.")}</div>

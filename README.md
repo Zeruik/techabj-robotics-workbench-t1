@@ -1,13 +1,23 @@
-# <img src="public/brand/techabj-mark.svg" width="48" alt="T1"> TECHABJ T1 Robotics Workbench
+![Vekiro Robotics Workbench](docs/vekiro.svg)
+
+# Vekiro 维刻机器人工作台
+
+打开 URDF 或一组 STL，配置关节和惯量，检查自碰撞，再把模型、网格和当前姿态一起带到 ROS 2。作者为 TechABJ（哔哩哔哩「理工阿白菌」）。
+
+Design a quadruped, inspect URDF models and export a ROS 2 workspace locally on Windows or Ubuntu.
 
 **界面语言 / Language** · 工作台顶部点 **English** 或 **中文** 即可切换。Linux 设备调试台右上角可单独切换，串口连接保持不变。Select **English** or **中文** in the top bar. The Linux device console has its own language switch. [English preview](docs/workbench-en.png)
 
-**本地 3D 机器人工作台 · T1 v1.7.0**
-打开 URDF 或一组 STL，配置关节和惯量，检查自碰撞，再把模型、网格和当前姿态一起带到 ROS 2。作者为 TechABJ（哔哩哔哩「理工阿白菌」）。
 
-[**下载 Windows x64 免安装版**](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.7.0/TECHABJ-T1-v1.7.0-windows-x64.zip) · [SHA-256 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.7.0/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
+[**下载 Windows x64 免安装版**](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v2.0.0/Vekiro-v2.0.0-windows-x64.zip) · [下载 Ubuntu 22.04 版](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v2.0.0/vekiro_2.0.0-1_all.deb) · [Windows SHA-256 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v2.0.0/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
 
 ![工作台载入宇树 Go2 并自动扫描关节和四足末端](docs/workbench.png)
+
+## 从 TECHABJ T1 升级
+
+Vekiro 2.0 延续原工作台的 .urdfw 工程格式。旧工程可直接打开。Linux 安装包保留 techabj-t1 包名和原配置目录，旧命令仍可用。Windows 解压到新目录，运行 Vekiro.exe，原来的独立程序可继续保留。
+
+[品牌素材与配色](docs/brand.md) · [传感器接入](docs/sensors.md)
 
 ## AI 工程助手 · Windows 和 Ubuntu
 
@@ -17,21 +27,21 @@
 
 ## Ubuntu 22.04 安装
 
-**设备调试台** · 安装后从应用菜单打开 TECHABJ T1 设备调试台，或执行 `techabj-debug`。支持 4G 状态、GPS、RS-485/UART、经典 CAN。[接入与调试说明](docs/sensors.md#设备调试台)
+**设备调试台** · 安装后从应用菜单打开 Vekiro 维刻设备调试台，或执行 `vekiro-debug`。支持 4G 状态、GPS、RS-485/UART、经典 CAN。[接入与调试说明](docs/sensors.md#设备调试台)
 
-**[五路 IMU、双 ESP32、K230 视频和电机反馈接入教程](docs/sensors.md)** · 安装后运行 `techabj-ros doctor` 检查环境，`techabj-ros setup` 安装 ROS 2，`techabj-ros configure` 选择设备，`techabj-ros start` 接收数据。
+**[五路 IMU、双 ESP32、K230 视频和电机反馈接入教程](docs/sensors.md)** · 安装后运行 `vekiro-ros doctor` 检查环境，`vekiro-ros setup` 安装 ROS 2，`vekiro-ros configure` 选择设备，`vekiro-ros start` 接收数据。
 
-下载 [工作台安装包](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.7.0/techabj-t1_1.7.0-1_all.deb) 和 [Linux 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v1.7.0/SHA256SUMS-linux.txt)，在下载目录打开终端，校验通过后安装。
+下载 [工作台安装包](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v2.0.0/vekiro_2.0.0-1_all.deb) 和 [Linux 校验文件](https://github.com/Zeruik/techabj-robotics-workbench-t1/releases/download/v2.0.0/SHA256SUMS-linux.txt)，在下载目录打开终端，校验通过后安装。
 
 ```bash
-sha256sum -c SHA256SUMS-linux.txt && sudo apt install ./techabj-t1_1.7.0-1_all.deb
-techabj-t1
+sha256sum -c SHA256SUMS-linux.txt && sudo apt install ./vekiro_2.0.0-1_all.deb
+vekiro
 ```
 
-也可以在应用菜单搜索 TECHABJ。请用普通用户启动，保留终端，使用支持 WebGL 2 的浏览器。若未自动打开，请复制终端中的本机网址。按 Ctrl+C 停止服务。每次启动会分配新端口，请在退出前导出项目，浏览器本地设置可能随端口变化。
+也可以在应用菜单搜索 Vekiro。请用普通用户启动，保留终端，使用支持 WebGL 2 的浏览器。若未自动打开，请复制终端中的本机网址。按 Ctrl+C 停止服务。每次启动会分配新端口，请在退出前导出项目，浏览器本地设置可能随端口变化。
 
-- `techabj-t1 --draft` 打开四足尺寸编辑器，`techabj-t1 --lab` 打开机器人实验室。
-- `techabj-t1 --no-browser` 只启动本机服务并打印地址。
+- `vekiro --draft` 打开四足尺寸编辑器，`vekiro --lab` 打开机器人实验室。
+- `vekiro --no-browser` 只启动本机服务并打印地址。
 - 工作台内置网页和示例，运行无需 Node.js 或 ROS。安装依赖可能需要联网。运行导出的 ROS 2 包需要单独配置 Humble。
 - 卸载执行 `sudo apt remove techabj-t1`。已导出的个人文件会保留。
 - 在 Ubuntu 22.04 x86-64 上进行自动测试。包中只有 Python 和静态资源，其他架构未验证。源码打包使用 Node.js 22、Python 3 和 dpkg，执行 `npm ci && npm run package:deb`。
@@ -44,8 +54,8 @@ techabj-t1
 
 ## Windows 解压即用
 
-1. 下载 `TECHABJ-T1-v1.7.0-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
-2. 双击解压目录内的 **TECHABJ-T1.exe**。控制窗口会显示本机网址，默认浏览器会打开工作台。首次进入可直接用内置宇树 Go2 试跑。
+1. 下载 `Vekiro-v2.0.0-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
+2. 双击解压目录内的 **Vekiro.exe**。控制窗口会显示本机网址，默认浏览器会打开工作台。首次进入可直接用内置宇树 Go2 试跑。
 3. 使用中保留控制窗口。完成后先点 **保存工程** 下载 `.urdfw`，再点 **停止并退出** 或关闭控制窗口。仅关闭浏览器标签页时服务仍在运行。
 
 适用于 64 位 Windows 10 / 11 和支持 WebGL 2 的 Edge、Chrome 等现代浏览器。运行工作台不需要安装 Python、Node.js、Go、ROS、插件或管理员权限。网页、脚本和示例都在 EXE 内，可离线操作。导入模型由本机浏览器处理。默认服务只绑定 `127.0.0.1`，端口 5181 被占用时自动选择空闲端口。若网页未弹出，点击 **打开工作台** 或复制窗口里的完整地址。
@@ -53,10 +63,10 @@ techabj-t1
 本版 EXE 未做代码签名，Windows 可能提示未知发布者。请从本仓库的 Releases 下载，解压前可在下载目录用 PowerShell 算出 SHA-256，与上面的校验文件逐字对照。校验不符请勿运行。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\TECHABJ-T1-v1.7.0-windows-x64.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\Vekiro-v2.0.0-windows-x64.zip
 ```
 
-**Windows quick start** — Extract the portable ZIP, double-click `TECHABJ-T1.exe` and keep its window open. Click **English** for English. Save your project before closing the launcher. The offline workbench uses the default WebGL 2 browser. ROS 2 is needed only on the system where you build the exported package.
+**Windows quick start** — Extract the portable ZIP, double-click `Vekiro.exe` and keep its window open. Click **English** for English. Save your project before closing the launcher. The offline workbench uses the default WebGL 2 browser. ROS 2 is needed only on the system where you build the exported package.
 
 ## 从工作台到 ROS 2
 

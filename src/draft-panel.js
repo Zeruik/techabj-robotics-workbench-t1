@@ -46,7 +46,7 @@ export function openDraft(apply, tr) {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   view.append(renderer.domElement);
   scene.background = new Color(
-    document.body.classList.contains("light-mode") ? 0xe6edf2 : 0x101820,
+    document.body.classList.contains("light-mode") ? 0xf1efe9 : 0x1c1d1f,
   );
   camera.up.set(0, 0, 1);
   const orbit = new OrbitControls(camera, renderer.domElement);
@@ -55,9 +55,9 @@ export function openDraft(apply, tr) {
   orbit.maxDistance = 6;
   const sun = new DirectionalLight(0xffffff, 2.1);
   sun.position.set(2, -3, 5);
-  const grid = new GridHelper(4, 40, 0x637788, 0x344754);
+  const grid = new GridHelper(4, 40, 0x9a6041, 0x484849);
   grid.rotation.x = Math.PI / 2;
-  scene.add(grid, sun, new HemisphereLight(0xffffff, 0xb8cbe4, 2));
+  grid.material.transparent = true; grid.material.opacity = 0.5; scene.add(grid, sun, new HemisphereLight(0xffffff, 0xb8cbe4, 2));
   let model, result, frame, paint;
   const resolution = renderScale(renderer, draw, view, tr);
   function draw() {

@@ -3,21 +3,21 @@
 在安装工作台的 Ubuntu 22.04 主机上打开终端。以普通用户执行，安装阶段会请求 sudo。主机要有可用的 Ubuntu 软件源（含 universe）、正确的时钟和网络。先检查板厂系统更新要求，在开发镜像上验证，勿在运行中的设备上升级依赖。
 
 ```bash
-techabj-ros doctor
-techabj-ros setup
-techabj-ros configure
-techabj-ros start
+vekiro-ros doctor
+vekiro-ros setup
+vekiro-ros configure
+vekiro-ros start
 ```
 
 - doctor 读取系统、设备树型号、ROS 目录、串口、相机、I²C、SPI、CAN 和依赖情况。设备节点存在不代表传感器在正常工作。
 - setup 选择 Jammy/Humble 或 Noble/Jazzy。缺少 ROS 源时下载固定版本的 [ros2-apt-source](https://github.com/ros-infrastructure/ros-apt-source/releases/tag/1.3.0)，校验 SHA-256，再用 apt 安装 ROS Base、rosbag2、OpenCV、串口库和模型发布工具。默认先确认，可用 --yes 自动化。不会安装桌面 RViz 或改写 shell 配置。移除工作台不会删除共享的 ROS 软件和用户配置。
 - configure 按编号选择串口，输入视频地址和主机接收地址，回车保留原值。优先选择 /dev/serial/by-id 下的稳定名称。串口权限不足时检查设备所属组。不要用 sudo 启动接收器。
-- start 自动加载系统 ROS 2，默认接收 127.0.0.1:9750。另开终端执行 `techabj-ros watch` 查看话题和类型，`techabj-ros record` 在当前目录记录 /t1 下的消息和配置中的额外话题。Ctrl+C 停止。视频占用空间较大，录制前检查磁盘。录制可能含人像和环境信息，别把数据包和配置上传仓库。
-- 没有硬件可单独执行 `techabj-ros demo`，只在 /t1_demo 下发布模拟 IMU，和真实采集分开。仅需本机通信时，各终端先设置 `export ROS_LOCALHOST_ONLY=1`。
+- start 自动加载系统 ROS 2，默认接收 127.0.0.1:9750。另开终端执行 `vekiro-ros watch` 查看话题和类型，`vekiro-ros record` 在当前目录记录 /t1 下的消息和配置中的额外话题。Ctrl+C 停止。视频占用空间较大，录制前检查磁盘。录制可能含人像和环境信息，别把数据包和配置上传仓库。
+- 没有硬件可单独执行 `vekiro-ros demo`，只在 /t1_demo 下发布模拟 IMU，和真实采集分开。仅需本机通信时，各终端先设置 `export ROS_LOCALHOST_ONLY=1`。
 
 ## 设备调试台
 
-在应用菜单打开 TECHABJ T1 设备调试台或运行 `techabj-debug`，无需启动 ROS。先确认板卡手册中的端口用途。打开串口可能改变 DTR/RTS 并复位某些板子。调试前断开执行器动力，使用测试总线。每次发送都要勾选许可并确认目标和内容。界面只保留近期记录，不自动写盘。
+在应用菜单打开 Vekiro 维刻设备调试台或运行 `vekiro-debug`，无需启动 ROS。先确认板卡手册中的端口用途。打开串口可能改变 DTR/RTS 并复位某些板子。调试前断开执行器动力，使用测试总线。每次发送都要勾选许可并确认目标和内容。界面只保留近期记录，不自动写盘。
 
 | 入口 | 使用方法 |
 |---|---|
@@ -26,7 +26,7 @@ techabj-ros start
 | RS-485 / UART | 使用自动收发方向的 USB 转 485 适配器。设置波特率和校验位，按字节显示 HEX。输入不带 CRC 的 Modbus RTU 帧可自动追加低字节在前的 CRC16。接收块不代表完整协议帧。 |
 | SocketCAN | 通过板厂驱动和系统工具预先启用 can0 等接口并确认速率。经典 CAN 数据帧支持标准或扩展 ID，发送 1 至 8 字节。无 CAN FD、自动重发任务或厂商电机解码。应用禁发不等同于控制器硬件静默。 |
 
-**将 GPS 送入 ROS 2**：先断开调试台的 GPS 连接，再运行 `techabj-ros configure`，分别选择 ESP32 串口和 GPS 串口并设置 GPS 波特率。运行 `techabj-ros start` 后订阅 `/t1/gps/fix`（sensor_msgs/NavSatFix，传感器 QoS）。仅接收校验有效的 GGA，使用主机处理时间，椭球高按海拔加大地水准面差计算，缺少数据时为 NaN。无定位时状态为 NO_FIX。停止输出时应检查时间戳。未校准 GPS 天线与机体之间的变换。
+**将 GPS 送入 ROS 2**：先断开调试台的 GPS 连接，再运行 `vekiro-ros configure`，分别选择 ESP32 串口和 GPS 串口并设置 GPS 波特率。运行 `vekiro-ros start` 后订阅 `/t1/gps/fix`（sensor_msgs/NavSatFix，传感器 QoS）。仅接收校验有效的 GGA，使用主机处理时间，椭球高按海拔加大地水准面差计算，缺少数据时为 NaN。无定位时状态为 NO_FIX。停止输出时应检查时间戳。未校准 GPS 天线与机体之间的变换。
 
 位置隐藏仅适用于 GPS 预览。通用串口显示原始字节，ROS 话题和录制包会包含真实位置。仅本机使用时在各终端设置 `export ROS_LOCALHOST_ONLY=1`。不要公开上传含轨迹的录制文件。
 

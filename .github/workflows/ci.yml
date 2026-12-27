@@ -1,4 +1,4 @@
-name: Validate T1
+name: Validate Vekiro
 
 on:
   push:
@@ -28,6 +28,9 @@ jobs:
           desktop-file-validate /usr/share/applications/techabj-t1.desktop
           sudo apt-get install -y --reinstall ./.release/linux/*.deb
           techabj-t1 --version
+          vekiro --version | grep Vekiro
+          vekiro-ros doctor
+          test -x /usr/bin/vekiro-debug
           techabj-ros doctor
           techabj-ros init
           printf '0\n0\n-\n127.0.0.1\n' | techabj-ros configure
@@ -43,6 +46,7 @@ jobs:
           sudo apt-get purge -y techabj-t1
           test ! -e /usr/bin/techabj-ros
           test ! -e /usr/bin/techabj-debug
+          for file in /usr/bin/vekiro /usr/bin/vekiro-debug /usr/bin/vekiro-ros; do test ! -L "$file"; done
           test ! -e /usr/share/applications/techabj-debug.desktop
           for file in /usr/bin/techabj-t1 /usr/share/techabj-t1 /usr/share/applications/techabj-t1.desktop /usr/share/icons/hicolor/scalable/apps/techabj-t1.svg; do
             test ! -e "$file"

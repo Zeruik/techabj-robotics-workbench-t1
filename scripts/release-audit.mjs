@@ -266,7 +266,7 @@ if (problems.length) {
   process.exit(1);
 }
 const manifest = {
-  product: "TECHABJ T1 Robotics Workbench",
+  product: "Vekiro Robotics Workbench",
   format: 1,
   files: entries.map(({ bytes, ...entry }) => entry),
 };

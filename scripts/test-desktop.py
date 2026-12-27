@@ -39,7 +39,7 @@ def control(pid):
     def visit(handle, _):
         owner = w.DWORD()
         user.GetWindowThreadProcessId(handle, ctypes.byref(owner))
-        if owner.value == pid and user.IsWindowVisible(handle) and text(handle).startswith("TECHABJ T1 "):
+        if owner.value == pid and user.IsWindowVisible(handle) and text(handle).startswith("Vekiro "):
             windows.append(handle)
         return True
 
@@ -77,5 +77,5 @@ def main(exe):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: python scripts/test-desktop.py path/to/TECHABJ-T1.exe")
+        raise SystemExit("Usage: python scripts/test-desktop.py path/to/Vekiro.exe")
     main(Path(sys.argv[1]).resolve(strict=True))

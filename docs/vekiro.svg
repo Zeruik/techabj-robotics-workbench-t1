@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="230" viewBox="0 0 1200 230">
+  <title>Vekiro Robotics Workbench</title>
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1.2" fill="#515254"/></pattern>
+  </defs>
+  <rect width="1200" height="230" rx="16" fill="#191a1c"/>
+  <path fill="url(#grid)" d="M600 0h580v230H600z"/>
+  <path transform="translate(42 39) scale(2.3)" fill="#ff602a" fill-rule="evenodd" d="M8 21H18Q20 21 21 23L30 41 44 13Q45 11 47 11H56Q59 11 58 14L39 51A11 11 0 0 1 20 51L6 24Q5 21 8 21ZM33.5 48a4 4 0 1 0-8 0 4 4 0 1 0 8 0Z"/>
+  <text x="213" y="134" font-family="Arial,sans-serif" font-size="100" font-weight="700" letter-spacing="-5" fill="#fcfbf8">Vekiro</text>
+  <text x="219" y="168" font-family="monospace" font-size="17" letter-spacing="4.4" fill="#bab9b6">ROBOTICS WORKBENCH</text>
+  <g fill="none" stroke="#98989a">
+    <circle cx="890" cy="160" r="185" stroke-dasharray="4 6"/>
+    <path d="M660 160H1150M890 12V220M740 50L890 160 1050 -48" stroke-dasharray="8 4"/>
+    <path d="M740 50L890 160 1050 -48" stroke="#ff602a" stroke-width="27" stroke-linejoin="round"/>
+    <path d="M814 104A94 94 0 0 1 947 85" stroke="#ff602a" stroke-width="2"/>
+    <g stroke="#ff602a" stroke-width="9" fill="#191a1c"><circle cx="890" cy="160" r="27"/><circle cx="740" cy="50" r="16"/></g>
+    <circle cx="890" cy="160" r="10"/>
+  </g>
+</svg>

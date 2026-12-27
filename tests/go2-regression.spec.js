@@ -124,7 +124,7 @@ test("official Unitree Go2 loads and completes joint and 6D safety scans", async
   const guideDownload = page.waitForEvent("download");
   await page.locator("#download-integration").click();
   expect((await guideDownload).suggestedFilename()).toBe(
-    "T1-ROS-Gazebo-PyTorch-实施指南.md",
+    "Vekiro-ROS-Gazebo-PyTorch-实施指南.md",
   );
 
   const report = await page.locator("#scan-results").innerText();

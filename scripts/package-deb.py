@@ -10,12 +10,12 @@ import tempfile
 version = json.loads(Path("package.json").read_text())["version"]
 out = Path(".release/linux")
 out.mkdir(parents=True, exist_ok=True)
-deb = out / f"techabj-t1_{version}-1_all.deb"
+deb = out / f"vekiro_{version}-1_all.deb"
 desktop = """[Desktop Entry]
 Type=Application
-Name=TECHABJ T1 Robotics Workbench
-Name[zh_CN]=TECHABJ T1 机器人工作台
-Exec=techabj-t1
+Name=Vekiro Robotics Workbench
+Name[zh_CN]=Vekiro 维刻机器人工作台
+Exec=vekiro
 Icon=techabj-t1
 Terminal=true
 Categories=Development;Science;
@@ -24,16 +24,16 @@ Actions=Draft;Lab;Debug;
 [Desktop Action Debug]
 Name=Device console
 Name[zh_CN]=设备调试台
-Exec=techabj-debug
+Exec=vekiro-debug
 
 [Desktop Action Draft]
 Name=Draft
-Exec=techabj-t1 --draft
+Exec=vekiro --draft
 
 [Desktop Action Lab]
 Name=Robotics Lab
 Name[zh_CN]=机器人实验室
-Exec=techabj-t1 --lab
+Exec=vekiro --lab
 """
 required = {"brand/techabj-mark.svg", "brand/techabj-mark-light.svg", "Draft-LICENSE.txt"}
 required.update("robots/unitree-go2/" + part for part in [
@@ -78,13 +78,15 @@ with tempfile.TemporaryDirectory() as tmp:
     write("usr/share/techabj-t1/t1_io.py", Path("scripts/t1_io.py").read_text())
     write("usr/share/applications/techabj-debug.desktop", """[Desktop Entry]
 Type=Application
-Name=TECHABJ T1 Device Console
-Name[zh_CN]=TECHABJ T1 设备调试台
-Exec=techabj-debug
+Name=Vekiro Device Console
+Name[zh_CN]=Vekiro 维刻设备调试台
+Exec=vekiro-debug
 Icon=techabj-t1
 Categories=Development;Science;
 """)
     write("usr/share/icons/hicolor/scalable/apps/techabj-t1.svg", Path("public/brand/techabj-mark.svg").read_bytes())
+    for alias, target in [("vekiro", "techabj-t1"), ("vekiro-debug", "techabj-debug"), ("vekiro-ros", "techabj-ros")]:
+        (root / "usr/bin" / alias).symlink_to(target)
     licenses = ["LICENSE", "public/Draft-LICENSE.txt", "public/robots/unitree-go2/LICENSE",
                 "public/robots/unitree-go2/SOURCE.md", "docs/licenses/urdf-loader.txt",
                 *[f"node_modules/{pkg}/LICENSE" for pkg in ("three", "three-mesh-bvh", "fflate")]]
@@ -102,7 +104,7 @@ Installed-Size: {size}
 Depends: python3 (>= 3.10), xdg-utils, python3-tk, python3-serial
 Suggests: www-browser, modemmanager, can-utils
 Homepage: https://github.com/Zeruik/techabj-robotics-workbench-t1
-Description: Local URDF and ROS 2 robot design workbench
+Description: Vekiro local URDF and ROS 2 robot design workbench
  Includes Draft, the Go2 model and Robotics Lab. Uses a WebGL 2 browser.
 """)
     subprocess.run(["dpkg-deb", "--build", "--root-owner-group", "-Zxz", "-z6", root, deb], check=True)
