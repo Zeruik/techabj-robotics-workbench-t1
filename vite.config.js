@@ -32,7 +32,7 @@ export default defineConfig({
   // set of project files, excluding logs, launcher state and local exports.
   // Discover worker-only imports before the first scan or recording.
   optimizeDeps: {
-    entries: ["index.html", "src/core/workspace.worker.js", "src/studio/recording.worker.ts"],
+    entries: ["index.html"],
     include: ["urdf-loader/src/URDFClasses.js", "@foxglove/cdr", "@mcap/core", "fzstd"],
   },
   server: {

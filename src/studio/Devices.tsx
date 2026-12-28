@@ -169,7 +169,10 @@ export function Devices({
             <div key={id}>
               <span>{sensorText(id, t)}</span>
               <small>
-                {(id === "back" ? setup.side : id.split("_")[0]).toUpperCase()}
+                {id === "back" && setup.side === "udp"
+                  ? "UDP"
+                  : (id === "back" ? setup.side : id.split("_")[0]) === "left"
+                    ? t("左侧", "LEFT") : t("右侧", "RIGHT")}
               </small>
               <code>
                 {profiles[id] ??

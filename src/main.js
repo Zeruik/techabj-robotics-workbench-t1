@@ -3262,6 +3262,7 @@ function applyLocale() {
   const product = tr("维刻机器人工作台", "Robotics Workbench");
   $("product-name").textContent = product;
   document.title = "Vekiro " + product;
+  if (!robotDoc && !loading) $("model-name").textContent = tr("等待模型","No model loaded");
   if (currentName === "Unitree Go2 · 官方描述")
     $("model-name").textContent = tr(currentName, "Unitree Go2 · official model");
   if (robotDoc && integrationSummary && !$("confirm-integration").classList.contains("hidden")) {

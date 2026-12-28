@@ -1,6 +1,9 @@
 #studio-root {
   display: contents;
-  --vk-teal: var(--green, #2fc4a4);
+  --vk-teal: #52d6c0;
+}
+body.light-mode #studio-root {
+  --vk-teal: #087868;
 }
 body.studio-active .app-shell {
   height: 100dvh;

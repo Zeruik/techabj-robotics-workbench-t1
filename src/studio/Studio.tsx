@@ -437,7 +437,7 @@ function Studio({
               session={c.exo}
               connect={connect}
               pending={pending}
-              device={navigator.platform}
+              device={/Win/i.test(navigator.platform) ? "Windows" : navigator.platform}
               ports={mode === "udp" ? 0 : ports}
               live={live}
               version={c.version}
