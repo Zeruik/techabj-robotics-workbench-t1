@@ -30,7 +30,11 @@ export default defineConfig({
   // Staged releases contain copies of index.html, sometimes entire worktrees.
   // Only scan the live app. Keep Vite's default deny list and serve a narrow
   // set of project files, excluding logs, launcher state and local exports.
-  optimizeDeps: { entries: ["index.html"] },
+  // Discover worker-only imports before the first scan or recording.
+  optimizeDeps: {
+    entries: ["index.html", "src/core/workspace.worker.js", "src/studio/recording.worker.ts"],
+    include: ["urdf-loader/src/URDFClasses.js", "@foxglove/cdr", "@mcap/core", "fzstd"],
+  },
   server: {
     host: "127.0.0.1",
     strictPort: true,

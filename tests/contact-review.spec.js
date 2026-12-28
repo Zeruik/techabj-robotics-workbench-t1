@@ -32,6 +32,7 @@ test("combined contact readings select either link without changing the pose", a
   const inspect = () => page.evaluate(() => window.techabj.inspect());
   const before = await inspect();
   const work = before.analysis.workspace;
+  expect(work.engine).toBe("worker");
   expect(work.firstContacts).toHaveLength(1);
   const contact = work.firstContacts[0];
   expect(contact.count).toBeGreaterThan(0);

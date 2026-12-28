@@ -58,13 +58,11 @@ test("Scrub, gap, MCAP round trip, responsive language", async ({ page }) => {
   await expect(valid).toHaveText("4 / 5");
   const before = JSON.parse(await download(page, "studio-report"));
   const buffer = await download(page, "studio-export");
-  await page
-    .locator("#record-picker")
-    .setInputFiles({
-      name: "demo.mcap",
-      mimeType: "application/octet-stream",
-      buffer,
-    });
+  await page.locator("#record-picker").setInputFiles({
+    name: "demo.mcap",
+    mimeType: "application/octet-stream",
+    buffer,
+  });
   await expect(valid).toHaveText("5 / 5");
   const after = JSON.parse(await download(page, "studio-report"));
   expect(after.source).toBe("file");
@@ -103,16 +101,13 @@ test("Time aligned multimodal data goes stale and private fields stay out of rep
     { id: "left_knee", current_a: 2, ts: 3200 },
   ];
   await page.click("#studio-devices");
-  await page
-    .locator("#record-picker")
-    .setInputFiles({
-      name: "mixed.jsonl",
-      mimeType: "application/json",
-      buffer: Buffer.from(
-        rows.map((s) => JSON.stringify({ ts: 1000, ...s })).join("\n") +
-          "\nbad",
-      ),
-    });
+  await page.locator("#record-picker").setInputFiles({
+    name: "mixed.jsonl",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      rows.map((s) => JSON.stringify({ ts: 1000, ...s })).join("\n") + "\nbad",
+    ),
+  });
   await expect(page.locator("#studio-valid")).toHaveText("5 / 5");
   await expect(page.locator(".vk3-media img")).toBeVisible();
   await expect(page.locator(".vk3-media svg")).toBeVisible();
@@ -123,4 +118,83 @@ test("Time aligned multimodal data goes stale and private fields stay out of rep
   await page.locator("#studio-time").press("End");
   await expect(page.locator("#studio-valid")).toHaveText("0 / 5");
   await expect(page.locator(".vk3-media img,.vk3-media svg")).toHaveCount(0);
+});
+test("ROS 2 CDR matches late metadata by receive stamp independently of bag time", async ({
+  page,
+}) => {
+  const { McapWriter } = await import("@mcap/core");
+  const { CdrWriter } = await import("@foxglove/cdr");
+  const chunks = [];
+  let size = 0n;
+  const writer = new McapWriter({
+    writable: {
+      position: () => size,
+      async write(data) {
+        chunks.push(Buffer.from(data));
+        size += BigInt(data.length);
+      },
+    },
+  });
+  await writer.start({ profile: "ros2", library: "synthetic" });
+  async function channel(topic, name) {
+    const schemaId = await writer.registerSchema({
+      name,
+      encoding: "ros2msg",
+      data: new Uint8Array(),
+    });
+    return writer.registerChannel({
+      topic,
+      schemaId,
+      messageEncoding: "cdr",
+      metadata: new Map(),
+    });
+  }
+  const imu = await channel("/t1/imu/back/data_raw", "sensor_msgs/msg/Imu");
+  const timing = await channel("/t1/timing", "std_msgs/msg/String");
+  const epoch = 1790000000000000000n;
+  async function put(channelId, sequence, data) {
+    const logTime = epoch + BigInt(sequence) * 100000000n;
+    await writer.addMessage({
+      channelId,
+      sequence,
+      logTime,
+      publishTime: logTime,
+      data,
+    });
+  }
+  for (const i of [0, 1]) {
+    const frame = new CdrWriter()
+      .int32(1790000000)
+      .uint32(123456789 + 10000000 * i)
+      .string("imu_back");
+    for (let k = 0; k < 37; k++) frame.float64(k === 27 ? 9.81 : 0);
+    await put(imu, i, frame.data);
+  }
+  for (const i of [1, 0]) {
+    const meta = {
+      id: "back",
+      host_ns: String(epoch + 123456789n + 10000000n * BigInt(i)),
+      seq: i * 3,
+      t_us: i * 10000,
+    };
+    await put(timing, 3 - i, new CdrWriter().string(JSON.stringify(meta)).data);
+  }
+  await writer.end();
+  await page.click("#studio-devices");
+  await page
+    .locator("#record-picker")
+    .setInputFiles({
+      name: "ros.mcap",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.concat(chunks),
+    });
+  await expect(page.locator("#studio-valid")).toHaveText("1 / 5");
+  const report = JSON.parse(await download(page, "studio-report"));
+  expect(report.span_ms).toBe(10);
+  expect(report.tracks[0]).toMatchObject({
+    clockSamples: 2,
+    missing: 2,
+    count: 2,
+    hz: 100,
+  });
 });
