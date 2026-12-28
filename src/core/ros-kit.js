@@ -8,7 +8,9 @@ export function channels(model) {
   for (const { name } of model.links) {
     const key = name.toLowerCase();
     const ns = "/" + key.replace(/[^a-z0-9_]/g, "_");
-    if (/(^|_)imu(_|$)/.test(key))
+    if (/^imu_(back|(left|right)_(thigh|shin))$/.test(name))
+      add("/t1/imu/" + name.slice(4) + "/data_raw", "sensor_msgs/msg/Imu", name);
+    else if (/(^|_)imu(_|$)/.test(key))
       add(ns + "/data", "sensor_msgs/msg/Imu", name);
     if (/(laser|lidar)/.test(key))
       add(ns + "/scan", "sensor_msgs/msg/LaserScan", name);
@@ -56,7 +58,10 @@ export function checkTopics(rows) {
     "/robot_description",
     "/clock",
   ]);
-  for (const { topic } of rows) {
+  for (const { topic,frame,type } of rows) {
+    if (type==="sensor_msgs/msg/Imu" && /^imu_(back|(left|right)_(thigh|shin))$/.test(frame) &&
+        /^\/t1\/(timing$|gps\/fix$|terrain$|camera\/image_raw\/compressed$|motor\/|imu\/[^/]+\/mag$)/.test(topic))
+      throw Error("网关话题已保留 / Reserved gateway topic: " + topic);
     if (
       !/^([/][a-zA-Z_][a-zA-Z0-9_]*)+$/.test(topic) ||
       topic.length > 180 ||
@@ -68,9 +73,17 @@ export function checkTopics(rows) {
   }
   return rows;
 }
-export function addKit(add, name, model, report, target, topics) {
+export function addKit(add, name, model, report, target, topics, setup) {
   if (!Object.hasOwn(systems, target)) throw Error("Invalid ROS distribution");
   checkTopics(topics);
+  const bindings = topics.filter(t => /^imu_(back|(left|right)_(thigh|shin))$/.test(t.frame) && t.type === "sensor_msgs/msg/Imu");
+  if (bindings.length) {
+    add("config/gateway.json", JSON.stringify({
+      imus: bindings.map(t => t.frame.slice(4)),
+      imu_topics: Object.fromEntries(bindings.map(t => [t.frame.slice(4),t.topic])),
+      ...(setup ? {baud: setup.baud} : {}),
+    }, null, 2) + "\n");
+  }
   const rows = jointRows(model, report.pose);
   const cols = [
     "name",

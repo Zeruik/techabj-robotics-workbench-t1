@@ -28,15 +28,17 @@ function topology(robot, doc) {
     }
     return root;
   };
-  const joints = directChildren(doc?.documentElement || doc, "joint");
+  const joints = doc?.edges || directChildren(doc?.documentElement || doc, "joint").map(joint=>[
+    joint.getAttribute("type"),
+    directChildren(joint, "parent")[0]?.getAttribute("link"),
+    directChildren(joint, "child")[0]?.getAttribute("link")
+  ]);
   const adjacent = new Set();
-  for (const joint of joints) {
-    const a = directChildren(joint, "parent")[0]?.getAttribute("link");
-    const b = directChildren(joint, "child")[0]?.getAttribute("link");
+  for (const [type,a,b] of joints) {
     if (!parent.has(a) || !parent.has(b)) continue;
     adjacent.add(JSON.stringify([a, b]));
     adjacent.add(JSON.stringify([b, a]));
-    if (joint.getAttribute("type") === "fixed") parent.set(find(b), find(a));
+    if (type === "fixed") parent.set(find(b), find(a));
   }
   return {
     clusters: new Map(names.map((name) => [name, find(name)])),

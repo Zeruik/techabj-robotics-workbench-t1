@@ -12,3 +12,5 @@ docs/portable.txt text eol=lf
 /package-lock.json text eol=lf
 /vite.config.js text eol=lf
 /.gitattributes text eol=lf
+src/studio/** text eol=lf
+src/core/*.worker.js text eol=lf

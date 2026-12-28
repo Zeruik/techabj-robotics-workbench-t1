@@ -22,8 +22,19 @@ received = {}
 cfg = json.loads((Path.home() / ".config/techabj-t1/sensors.json").read_text())
 
 
+cfg["imu_topics"] = {"back": "/isolated/back"}
+stamps = set()
+metadata = set()
+node.create_subscription(String, "/t1/timing", lambda msg: metadata.add(json.loads(msg.data)["host_ns"]), qos_profile_sensor_data)
+
+
 def listen(topic, kind):
-    node.create_subscription(kind, "/t1/" + topic, lambda msg: received.update({topic: msg}), qos_profile_sensor_data)
+    def record(msg):
+        received[topic] = msg
+        if topic == "imu/back/data_raw":
+            stamps.add(str(msg.header.stamp.sec * 10**9 + msg.header.stamp.nanosec))
+    route = "/isolated/back" if topic == "imu/back/data_raw" else "/t1/" + topic
+    node.create_subscription(kind, route, record, qos_profile_sensor_data)
 
 
 for name in cfg["imus"]:
@@ -51,7 +62,7 @@ with tempfile.TemporaryDirectory() as tmp:
     target = ("127.0.0.1", cfg["port"])
     try:
         deadline = time.monotonic() + 30
-        while len(received) < 11 and time.monotonic() < deadline:
+        while (len(received) < 11 or not stamps.intersection(metadata)) and time.monotonic() < deadline:
             os.write(gps, b"$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n")
             assert proc.poll() is None
             udp.sendto(b'{"id":"back","gyro":[0,0,NaN],"accel":[0,0,0]}', target)
@@ -67,8 +78,11 @@ with tempfile.TemporaryDirectory() as tmp:
             while time.monotonic() < until:
                 rclpy.spin_once(node, timeout_sec=0.01)
         print("Received", sorted(received))
+        assert stamps.intersection(metadata)
         for i, key in enumerate(cfg["imus"]):
             msg = received["imu/" + key + "/data_raw"]
+            assert msg.header.frame_id == "imu_" + key
+            assert msg.header.stamp.sec > 0
             assert msg.angular_velocity.x == i and msg.orientation_covariance[0] == -1
         assert received["imu/back/mag"].magnetic_field.z == 1e-5
         assert received["terrain"].data == "stairs"

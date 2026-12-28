@@ -1,3 +1,4 @@
+import {testStudio} from "./test-studio.mjs";
 import {testAI} from "./test-ai.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -38,6 +39,7 @@ const expected = [
   "START-HERE.txt",
   "LICENSE.txt",
   "licenses/Draft.txt",
+  "licenses/Studio.txt",
   "licenses/Go.txt",
   "licenses/Go-patents.txt",
   "licenses/Unitree-Go2.txt",
@@ -181,7 +183,8 @@ async function exercise(busy) {
       );
       const model = await page.evaluate(() => window.techabj.inspect());
       assert.equal(model.links.length, 42);
-      await testAI(page,"Windows");
+      await testStudio(page);
+    await testAI(page,"Windows");
       assert.equal(model.joints.length, 41);
       assert.equal(model.ros2.root, "base");
       assert.equal(model.ros2.previewRoot, "workbench_root");

@@ -56,7 +56,13 @@ def exercise(kind, count):
             raise RuntimeError((name, expected-received, joints))
         print(name, "TF and joint state OK", flush=True)
         topics = json.loads((root / "config/topics.json").read_text())["topics"]
-        assert len(topics) == {"exo": 3, "rover": 5, "rig": 6}[kind]
+        assert len(topics) == {"exo": 5, "rover": 5, "rig": 6}[kind]
+        if kind == "exo":
+            cfg = json.loads((root / "config/gateway.json").read_text())
+            assert set(cfg["imus"]) == {"back", "left_thigh", "left_shin", "right_thigh", "right_shin"}
+            assert {(row["topic"],row["frame"]) for row in topics} == {
+                ("/t1/imu/" + key + "/data_raw", "imu_" + key) for key in cfg["imus"]}
+            assert all(t["frame"] in expected for t in topics)
         pubs = [(node.create_publisher(get_message(t["type"]), t["topic"], qos_profile_sensor_data),
                  get_message(t["type"])(), t["frame"]) for t in topics]
         watch = subprocess.Popen([sys.executable, tool, "watch", "--seconds", "4"])
@@ -97,7 +103,7 @@ def exercise(kind, count):
                 captured = {t["topic_metadata"]["name"] for t in meta["topics_with_message_count"]
                             if t["message_count"] > 0}
                 assert {r["topic"] for r in topics} <= captured, captured
-                print("rosbag2 captured all three IMUs", flush=True)
+                print("rosbag2 captured all five IMUs", flush=True)
     finally:
         stop(launch)
         node.destroy_node()

@@ -34,6 +34,7 @@ import URDFLoader from "urdf-loader";
 import { PointerURDFDragControls } from "urdf-loader/src/URDFDragControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { createCollisionEngine } from "./core/collision.js";
+import { scanInput, startScan } from "./core/scan-task.js";
 import {
   validateUrdf,
   renameLinkInDocument,
@@ -42,6 +43,11 @@ import {
 } from "./core/urdf.js";
 import { resolveAsset, disposeRobot } from "./core/assets.js";
 import { packProject, unpackProject } from "./core/project.js";
+import { mountStudio } from "./studio/Studio.tsx";
+import { openAssistant } from "./assistant.js";
+import { makeTemplate } from "./core/ros-templates.js";
+import { defaults, portableProject } from "./core/studio-project.js";
+import { describeModel } from "./core/configuration.js";
 import {
   buildIntegrationGuide,
   buildUnifiedPrompt,
@@ -52,6 +58,16 @@ import "./style.css";
 import "./vekiro.css";
 
 const $ = (id) => document.getElementById(id);
+let studio, refreshStudio=()=>{};
+function updateStudio(changes) {
+  if (!robotDoc) return;
+  const next=portableProject(describeModel(robotDoc), {...studio,...changes});
+  if (JSON.stringify(studio)===JSON.stringify(next)) return;
+  studio=next;
+  dirty=true;
+  recordHistory("Studio");
+  refreshStudio();
+}
 let revision = "",
   unitreeModel = false;
 let configurationState = "未配置",
@@ -165,13 +181,14 @@ let language = localStorage.getItem("techabj-language") === "en" ? "en" : "zh",
   currentInfoKind = null;
 
 let framePending = false;
+let scanTask = null;
 const resolution = renderScale(renderer, requestRender, viewport, tr);
 function requestRender() {
   if (framePending) return;
   framePending = true;
   requestAnimationFrame((now) => {
     framePending = false;
-    if (loading || scanBusy || document.hidden) return;
+    if (loading || (scanBusy && !scanTask) || document.hidden) return;
     controls.update();
     markSelection(selectedLink ? robot?.links[selectedLink] : null);
     resolution.beforeFrame(now);
@@ -404,6 +421,7 @@ async function loadRobot(
       );
     robot = candidate;
     robotDoc = doc;
+    studio=portableProject(describeModel(doc),options.snapshot?.studio ?? (options.keepHistory ? studio : null));
     robotXml = new XMLSerializer().serializeToString(doc);
     currentName = name;
     meshFiles = files;
@@ -746,6 +764,7 @@ function jointSnapshot() {
 }
 function configSnapshot() {
   return {
+    studio,
     xml: xmlText(),
     angles: jointSnapshot(),
     hidden: [...hiddenLinks],
@@ -756,6 +775,7 @@ function configSnapshot() {
   };
 }
 function applySnapshotView(snapshot) {
+  if (snapshot.studio) studio=portableProject(describeModel(robotDoc),snapshot.studio);
   for (const [name, value] of Object.entries(snapshot.angles || {})) {
     const j = robot.joints[name];
     if (
@@ -780,6 +800,7 @@ function applySnapshotView(snapshot) {
   robot.updateMatrixWorld(true);
 }
 function commitDocument(label) {
+  studio=portableProject(describeModel(robotDoc),studio);
   requestRender();
   revision = crypto.randomUUID();
   resetIntegrationFlow();
@@ -883,6 +904,7 @@ async function restoreHistory(index) {
     } else {
       for (const name of [...linkOpacity.keys()]) resetLinkOpacity(name, false);
       applySnapshotView(entry.snapshot);
+      refreshStudio();
       syncVisibility();
     }
     setConfigState(entry.snapshot.configuration);
@@ -1344,6 +1366,7 @@ function intervalSummary(values, lower, upper, tolerance) {
 function setScanBusy(value) {
   requestRender();
   scanBusy = value;
+  if (!value && !loading) refreshStudio();
   const busy = value || loading;
   document
     .querySelectorAll(
@@ -1691,7 +1714,31 @@ async function scanTcpWorkspace(generation = null, sampleCount = 1024) {
   let safeCount = 0,
     collisionCount = 0;
   try {
-    for (let i = 1; i <= sampleCount; i++) {
+    let inWorker=false;
+    try {
+      scanTask=startScan(scanInput(robot,robotDoc,joints,limits,targets.map(t=>t.name),sampleCount),i=>{
+        $("analysis-progress").textContent=i+"/"+sampleCount;
+        setStatus(tr("末端六维空间采样","Workspace samples")+" · "+i+"/"+sampleCount);
+      });
+      if (!generation) $("save-project").disabled=false;
+      requestRender();
+      const result=await scanTask.done;
+      if(!result||scanId!==analysisGeneration)return false;
+      const diagnostics=collisionEngine.getDiagnostics();
+      if(result.pairs!==diagnostics.pairCount||result.colliders!==diagnostics.colliderCount)
+        throw Error("Worker collider mismatch");
+      safeCount=result.safeCount;
+      collisionCount=sampleCount-safeCount;
+      result.contacts.forEach((c,i)=>contacts.set(i,c));
+      result.targets.forEach(({spans},i)=>targets[i].spans=spans);
+      inWorker=true;
+    } catch(error) {
+      console.warn("Analysis worker unavailable, using cooperative sampling",error.message);
+    } finally {
+      scanTask=null;
+      $("save-project").disabled=true;
+    }
+    if(!inWorker) for (let i = 1; i <= sampleCount; i++) {
       if (scanId !== analysisGeneration) return false;
       joints.forEach((d, j) =>
         d.live.setJointValue(
@@ -1738,7 +1785,6 @@ async function scanTcpWorkspace(generation = null, sampleCount = 1024) {
         }
       }
       if (i % 16 === 0) {
-        $("scan-tcp").textContent = `采样 ${i}/${sampleCount}`;
         $("analysis-progress").textContent = `${i}/${sampleCount}`;
         setStatus(`末端六维空间采样：${i}/${sampleCount}`);
         await new Promise((r) => setTimeout(r, 0));
@@ -1748,6 +1794,7 @@ async function scanTcpWorkspace(generation = null, sampleCount = 1024) {
     const names = ["X", "Y", "Z", "Roll", "Pitch", "Yaw"],
       units = ["m", "m", "m", "rad", "rad", "rad"];
     analysisReports.workspace = {
+      engine:inWorker?"worker":"cooperative",
       selected: linkName,
       sampleCount,
       safeCount,
@@ -2488,7 +2535,7 @@ function populateTcpTargets(preserve = true) {
   if (manualTarget) select.value = manualTarget;
 }
 async function saveProject() {
-  if (!robot || scanBusy || loading) return;
+  if (!robot || (scanBusy && !scanTask) || loading) return;
   flushHistory();
   const button = $("save-project");
   button.disabled = true;
@@ -2876,6 +2923,7 @@ $("download-integration").addEventListener("click", () => {
 });
 $("cancel-scan").addEventListener("click", () => {
   if (!scanBusy) return;
+  scanTask?.cancel();
   analysisGeneration++;
   $("cancel-scan").disabled = true;
   setStatus("正在停止分析并恢复扫描前姿态…");
@@ -3208,6 +3256,7 @@ function translateNode(node) {
   for (const child of node.childNodes) translateNode(child);
 }
 function applyLocale() {
+  refreshStudio();
   resolution.localize();
   document.documentElement.lang = language === "en" ? "en" : "zh-CN";
   const product = tr("维刻机器人工作台", "Robotics Workbench");
@@ -3317,7 +3366,9 @@ $("apply-source").addEventListener("click", async () => {
     recordHistoryNow("源码编辑");
 });
 setupRosPanel({
+  updateProject:updateStudio,
   state: () => ({
+    studio,
     doc: robotDoc,
     files: meshFiles,
     unitree: unitreeModel,
@@ -3366,6 +3417,27 @@ setupRosPanel({
   },
   download,
   tr,
+});
+let looseSetup={...defaults};
+refreshStudio=mountStudio({
+  read:()=>{
+    const doc=robotDoc;
+    const exo=!!doc?.querySelector('link[name="imu_back"]');
+    const profiles=Object.fromEntries((studio?.streams||[]).filter(s=>s.enabled&&/^imu_(back|(left|right)_(thigh|shin))$/.test(s.frame)&&s.type==='sensor_msgs/msg/Imu').map(s=>[s.frame.slice(4),s.topic]));
+    const origin=name=>split3(doc?.querySelector('joint[name="'+name+'_joint"] origin')?.getAttribute('xyz'));
+    const lengths=[-origin("left_shank")[2],-origin("left_foot")[2],origin("left_thigh")[1]*2].map(v=>Math.round(v*1000));
+    return {en:language==="en",light:theme==="light",setup:studio?.setup??looseSetup,version:studio?.target||"humble",profiles:exo?profiles:{},exo,model:doc?.documentElement.getAttribute("name")||"",lengths:exo&&lengths.every(v=>v>0&&v<2000)?lengths:[420,410,320]};
+  },
+  change:setup=>{looseSetup=setup;updateStudio({setup});refreshStudio()},
+  build:async dims=>{
+    if(loading||scanBusy)return false;
+    if(robotDoc&&(dirty||!unitreeModel||$("source-editor").value!==robotXml)&&!confirm(tr("生成新外骨骼将替换当前模型，继续？","Replace the current model?")))return false;
+    const setup=studio?.setup??looseSetup;
+    const ok=await loadRobot(makeTemplate("exo",dims),"ROS 2 Lab",[],false,false,{snapshot:{studio:{setup}}});
+    if(ok)dirty=true;
+    return ok
+  },
+  ask:data=>openAssistant("",tr("请分析采集质量摘要，仅给出诊断建议。","Review this capture quality summary. Diagnostics only.")+"\n"+data),save:saveProject,download
 });
 theme = localStorage.getItem("techabj-theme") === "light" ? "light" : "dark";
 applyTheme();

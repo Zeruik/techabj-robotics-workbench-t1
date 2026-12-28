@@ -1,16 +1,20 @@
 <p align="center"><a href="docs/brand.md"><img src="public/brand/vekiro.png" alt="Vekiro Robotics Workbench" width="680"></a></p>
 
-# Vekiro 维刻机器人工作台
+# Vekiro Studio 3.0 · 维刻机器人工作台
+
+**从模型到实验回放**　打开「外骨骼」调节下肢尺寸，生成五个 IMU 坐标系。在「设备接入」查看左右 ESP32 的估算负载，导出网关配置。无需硬件也能点「实验回放 → 定位缺测」，观察左小腿在信号中断时如何隐藏，再到「数据分析」检查序号缺口和电流峰值。[采集与回放指南](docs/studio.md)
+
+Windows x64 和 Ubuntu 22.04 安装版均提供本机只读 UDP 采集、三维回放、JSONL / MCAP 导入和 CSV 报告。ROS 2 网关与独立 CAN 调试台随 Ubuntu 包提供。工作台不下发执行器指令。
 
 打开 URDF 或一组 STL，配置关节和惯量，检查自碰撞，再把模型、网格和当前姿态一起带到 ROS 2。作者为 TechABJ（哔哩哔哩「理工阿白菌」）。
 
 Design a quadruped, inspect URDF models and export a ROS 2 description package locally on Windows or Ubuntu.
 
-**Vekiro 2.0.1** · [Windows 快速启动](#windows-解压即用) · [Ubuntu 22.04](#ubuntu-2204-安装) · [组合干涉排查](docs/agent.md#检查多关节组合干涉)
+**Vekiro 3.0.0** · [Windows 快速启动](#windows-解压即用) · [Ubuntu 22.04](#ubuntu-2204-安装) · [组合干涉排查](docs/agent.md#检查多关节组合干涉)
 
 **界面语言 / Language** · 工作台顶部点 **English** 或 **中文** 即可切换。Linux 设备调试台右上角可单独切换，串口连接保持不变。Select **English** or **中文** in the top bar. The Linux device console has its own language switch. [English preview](docs/workbench-en.png)
 
-[**下载 Windows x64 免安装版**](https://github.com/Zeruik/vekiro/releases/download/v2.0.1/Vekiro-v2.0.1-windows-x64.zip) · [下载 Ubuntu 22.04 版](https://github.com/Zeruik/vekiro/releases/download/v2.0.1/vekiro_2.0.1-1_all.deb) · [Windows SHA-256 校验文件](https://github.com/Zeruik/vekiro/releases/download/v2.0.1/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/vekiro/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
+[**下载 Windows x64 免安装版**](https://github.com/Zeruik/vekiro/releases/download/v3.0.0/Vekiro-v3.0.0-windows-x64.zip) · [下载 Ubuntu 22.04 版](https://github.com/Zeruik/vekiro/releases/download/v3.0.0/vekiro_3.0.0-1_all.deb) · [Windows SHA-256 校验文件](https://github.com/Zeruik/vekiro/releases/download/v3.0.0/SHA256SUMS.txt) · [所有版本](https://github.com/Zeruik/vekiro/releases) · [浏览器助手与 JSON 配置](docs/agent.md) · [更新日志](CHANGELOG.md)
 
 **第一次运行**　解压 Windows ZIP，双击 `Vekiro.exe`。等待 Go2 自动扫描，展开右侧 **安全范围结果 → 组合干涉**。点击零件名定位，展开样本查看关节读数。每个冲突样本只记录最先检测到的一对。详见[读懂干涉报告](docs/agent.md#检查多关节组合干涉)。
 
@@ -34,10 +38,10 @@ Vekiro 2.0 延续原工作台的 .urdfw 工程格式。旧工程可直接打开�
 
 **[五路 IMU、双 ESP32、K230 视频和电机反馈接入教程](docs/sensors.md)** · 安装后运行 `vekiro-ros doctor` 检查环境，`vekiro-ros setup` 安装 ROS 2，`vekiro-ros configure` 选择设备，`vekiro-ros start` 接收数据。
 
-下载 [工作台安装包](https://github.com/Zeruik/vekiro/releases/download/v2.0.1/vekiro_2.0.1-1_all.deb) 和 [Linux 校验文件](https://github.com/Zeruik/vekiro/releases/download/v2.0.1/SHA256SUMS-linux.txt)，在下载目录打开终端，校验通过后安装。
+下载 [工作台安装包](https://github.com/Zeruik/vekiro/releases/download/v3.0.0/vekiro_3.0.0-1_all.deb) 和 [Linux 校验文件](https://github.com/Zeruik/vekiro/releases/download/v3.0.0/SHA256SUMS-linux.txt)，在下载目录打开终端，校验通过后安装。
 
 ```bash
-sha256sum -c SHA256SUMS-linux.txt && sudo apt install ./vekiro_2.0.1-1_all.deb
+sha256sum -c SHA256SUMS-linux.txt && sudo apt install ./vekiro_3.0.0-1_all.deb
 vekiro
 ```
 
@@ -57,7 +61,7 @@ vekiro
 
 ## Windows 解压即用
 
-1. 下载 `Vekiro-v2.0.1-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
+1. 下载 `Vekiro-v3.0.0-windows-x64.zip`，在资源管理器中选择“全部解压”。GitHub 自动提供的 Source code 压缩包留给开发者使用。
 2. 双击解压目录内的 **Vekiro.exe**。控制窗口会显示本机网址，默认浏览器会打开工作台。首次进入可直接用内置宇树 Go2 试跑。
 3. 使用中保留控制窗口。完成后先点 **保存工程** 下载 `.urdfw`，再点 **停止并退出** 或关闭控制窗口。仅关闭浏览器标签页时服务仍在运行。
 
@@ -66,7 +70,7 @@ vekiro
 本版 EXE 未做代码签名，Windows 可能提示未知发布者。请从本仓库的 Releases 下载，解压前可在下载目录用 PowerShell 算出 SHA-256，与上面的校验文件逐字对照。校验不符请勿运行。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\Vekiro-v2.0.1-windows-x64.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\Vekiro-v3.0.0-windows-x64.zip
 ```
 
 **Windows quick start** — Extract the portable ZIP, double-click `Vekiro.exe` and keep its window open. Click **English** for English. Save your project before closing the launcher. The offline workbench uses the default WebGL 2 browser. ROS 2 is needed only on the system where you build the exported package.

@@ -8,7 +8,6 @@ import math
 import os
 from pathlib import Path
 import platform
-import queue
 import shutil
 import socket
 import subprocess
@@ -20,6 +19,7 @@ import urllib.request
 
 sys.path.insert(0, "/usr/share/techabj-t1")
 import t1_io
+from vekiro_stream import Capture, Timing, validate_routes
 
 SYSTEMS = {
     "22.04": ("humble", "jammy", "110b9a462d55252decb8b7c816f61c2ba0d9890ce5fb93ac504e97cae5860d76"),
@@ -30,11 +30,11 @@ DISTRO, SUITE, DIGEST = SYSTEMS.get(OS.get("VERSION_ID"), ("", "", ""))
 CONFIG = Path.home() / ".config/techabj-t1/sensors.json"
 IMUS = ["back", "left_thigh", "left_shin", "right_thigh", "right_shin"]
 DEFAULT = dict(bind="127.0.0.1", port=9750, serial=[], baud=115200, video="", gps="", gps_baud=9600,
-               namespace="t1", imus=IMUS, motors=["left_knee", "right_knee"],
+               namespace="t1", imus=IMUS, imu_topics={}, motors=["left_knee", "right_knee"],
                watch=["/scan", "/terrain", "/camera/image_raw"])
 FIELDS = ("torque_nm", "current_a", "voltage_v", "angle_rad", "absolute_rad")
 PACKAGES = ["ros-" + DISTRO + "-" + p for p in
-            ("ros-base", "sensor-msgs", "ros2bag", "rosbag2-storage-default-plugins",
+            ("ros-base", "sensor-msgs", "ros2bag", "rosbag2-storage-default-plugins", "rosbag2-storage-mcap",
              "robot-state-publisher", "joint-state-publisher")] + ["python3-opencv", "python3-serial"]
 
 
@@ -88,6 +88,7 @@ def numbers(values, size):
 
 def gateway(cfg, demo):
     import rclpy
+    import rclpy.time
     from rclpy.qos import qos_profile_sensor_data
     from sensor_msgs.msg import Imu, MagneticField, CompressedImage, JointState
     from sensor_msgs.msg import NavSatFix, NavSatStatus
@@ -99,19 +100,29 @@ def gateway(cfg, demo):
     publishers = {}
     last = {}
     errors = 0
-    frames = queue.Queue(256)
+    frames = Capture()
+    timing = Timing()
+    mirror = socket.socket(socket.AF_INET, socket.SOCK_DGRAM) if cfg.get("studio") else None
 
     def send(topic, msg, frame):
         if hasattr(msg, "header"):
             msg.header.stamp = stamp
             msg.header.frame_id = frame
         if topic not in publishers:
-            publishers[topic] = node.create_publisher(type(msg), prefix + topic, qos_profile_sensor_data)
+            route = prefix + topic
+            if not demo and topic.endswith("/data_raw"):
+                route = cfg["imu_topics"].get(topic.split("/")[1], route)
+            publishers[topic] = node.create_publisher(type(msg), route, qos_profile_sensor_data)
         publishers[topic].publish(msg)
         last[topic] = time.monotonic()
 
     def publish(d):
         key = d["id"]
+        if not isinstance(key, str) or key not in cfg["imus"] + cfg["motors"] + ["terrain"]:
+            raise ValueError("Unknown id")
+        for k, limit in (("seq", 2**32), ("t_us", 2**53)):
+            if k in d and (type(d[k]) is not int or not 0 <= d[k] < limit):
+                raise ValueError("Invalid timestamp")
         if key in cfg["imus"]:
             imu = Imu()
             imu.orientation_covariance[0] = -1.0
@@ -120,8 +131,8 @@ def gateway(cfg, demo):
             if "mag" in d:
                 mag = MagneticField()
                 mag.magnetic_field.x, mag.magnetic_field.y, mag.magnetic_field.z = numbers(d["mag"], 3)
-                send("imu/" + key + "/mag", mag, key)
-            send("imu/" + key + "/data_raw", imu, key)
+                send("imu/" + key + "/mag", mag, "imu_" + key)
+            send("imu/" + key + "/data_raw", imu, "imu_" + key)
         elif key in cfg["motors"]:
             values = numbers([d[k] for k in FIELDS], len(FIELDS))
             for name, value in zip(FIELDS, values):
@@ -131,6 +142,18 @@ def gateway(cfg, demo):
             send("terrain", String(data=d["label"]), key)
         else:
             raise ValueError("unknown id")
+        info = timing.observe(d, host_ns)
+        fields = ("gyro", "accel", "mag") if key in cfg["imus"] else FIELDS if key in cfg["motors"] else ("label",)
+        clean = {k: d[k] for k in ("id", "seq", "t_us", *fields) if k in d}
+        clean["ts"] = host_ns // 1000000
+        if mirror:
+            try:
+                mirror.sendto(json.dumps(clean, allow_nan=False).encode(), ("127.0.0.1", 9751))
+            except (OSError, ValueError):
+                pass
+        send("timing", String(data=json.dumps(info)), key)
+        if key in cfg["motors"]:
+            send("motor/" + key + "/sample", String(data=json.dumps(clean)), key)
 
     def reader(source):
         while rclpy.ok():
@@ -142,11 +165,12 @@ def gateway(cfg, demo):
                     handle = cv2.VideoCapture(int(video) if video.isdecimal() else video)
                     while rclpy.ok():
                         ok, image = handle.read()
+                        captured = time.time_ns()
                         if not ok:
                             break
                         ok, buf = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 80])
-                        if ok and not frames.full():
-                            frames.put_nowait(buf.tobytes())
+                        if ok:
+                            frames.put("video", buf.tobytes(), captured)
                         time.sleep(0.03)
                 else:
                     import serial
@@ -154,12 +178,12 @@ def gateway(cfg, demo):
                     handle = serial.Serial(source, cfg["gps_baud"] if gps else cfg["baud"], timeout=1, exclusive=True)
                     while rclpy.ok():
                         line = handle.read_until(size=4096)
-                        if line.endswith(b"\n") and not frames.full():
+                        if line.endswith(b"\n"):
                             if gps:
                                 if line[3:6] == b"GGA":
-                                    frames.put_nowait(("gps", line))
+                                    frames.put("gps", line)
                             else:
-                                frames.put_nowait(line.decode("utf8", "replace"))
+                                frames.put("serial", line.decode("utf8", "replace"))
             except Exception as exc:
                 print("Input retry:", type(exc).__name__, flush=True)
             finally:
@@ -180,7 +204,8 @@ def gateway(cfg, demo):
             rclpy.spin_once(node, timeout_sec=0.05 if demo else 0.002)
             if demo:
                 for key in cfg["imus"]:
-                    stamp = node.get_clock().now().to_msg()
+                    host_ns = time.time_ns()
+                    stamp = rclpy.time.Time(nanoseconds=host_ns).to_msg()
                     publish(dict(id=key, gyro=[0, 0, 0], accel=[0, 0, 9.81],
                                  **({"mag": [0.00002, 0, 0]} if key == "back" else {})))
             else:
@@ -189,18 +214,15 @@ def gateway(cfg, demo):
                         data = sock.recv(4097)
                     except BlockingIOError:
                         break
-                    if len(data) <= 4096 and not frames.full():
-                        frames.put_nowait(data.decode("utf8", "replace"))
+                    if len(data) <= 4096:
+                        frames.put("udp", data.decode("utf8", "replace"))
                     else:
                         errors += 1
-                for _ in range(64):
-                    if frames.empty():
-                        break
-                    item = frames.get_nowait()
-                    stamp = node.get_clock().now().to_msg()
+                for kind, host_ns, item in frames.drain():
+                    stamp = rclpy.time.Time(nanoseconds=host_ns).to_msg()
                     try:
-                        if isinstance(item, tuple):
-                            fix = t1_io.gga(item[1].decode("ascii"))
+                        if kind == "gps":
+                            fix = t1_io.gga(item.decode("ascii"))
                             msg = NavSatFix()
                             msg.status.status = NavSatStatus.STATUS_FIX if fix else NavSatStatus.STATUS_NO_FIX
                             msg.latitude, msg.longitude, msg.altitude = fix or (math.nan,) * 3
@@ -214,12 +236,15 @@ def gateway(cfg, demo):
             now = time.monotonic()
             if now >= report:
                 missing = [key for key in cfg["imus"] if now - last.get("imu/" + key + "/data_raw", -10) > 2]
-                print("IMU missing (>2s):", missing, "invalid/dropped:", errors, flush=True)
+                print("IMU missing (>2s):", missing, "invalid:", errors, "drops:", dict(frames.drops),
+                      "seq gaps:", dict(timing.loss), "clock/order:", dict(timing.resets), flush=True)
                 report = now + 3
     except KeyboardInterrupt:
         pass
     finally:
         sock.close()
+        if mirror:
+            mirror.close()
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
@@ -273,6 +298,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["doctor", "init", "configure", "setup", "demo", "start", "watch", "record"], nargs="?", default="doctor")
     parser.add_argument("--yes", action="store_true")
+    parser.add_argument("--studio", action="store_true", help="Mirror validated sensor samples to local Studio UDP 9751")
+    parser.add_argument("--mcap", action="store_true", help="Record an MCAP bag")
     parser.add_argument("--config", type=Path, default=CONFIG)
     args = parser.parse_args()
     if args.action == "doctor":
@@ -309,17 +336,20 @@ def main():
     names = cfg["imus"] + cfg["motors"] + ["terrain"]
     if len(set(names)) != len(names) or not all(re.fullmatch("[A-Za-z_][A-Za-z0-9_]*", k) for k in names + [cfg["namespace"]]):
         raise ValueError("Invalid/duplicate sensor or namespace")
+    validate_routes(cfg)
+    cfg["studio"] = args.studio
     devices = cfg["serial"] + ([cfg["gps"]] if cfg["gps"] else [])
     if len({Path(s).resolve() for s in devices}) != len(devices):
         raise ValueError("Duplicate serial device")
     if not all(re.fullmatch(r"/dev/(pts/\d+|tty(USB|ACM|S|AMA)\d+|serial/by-id/[^/]+)", s) for s in devices):
         raise ValueError("Invalid serial device")
     if args.action in ("watch", "record"):
-        topics = ["/" + cfg["namespace"] + "/.*", *cfg["watch"]]
+        topics = ["/" + cfg["namespace"] + "/.*", *cfg["watch"], *cfg["imu_topics"].values()]
         if not all(re.fullmatch("/[A-Za-z0-9_/]+", s) for s in cfg["watch"]):
             raise ValueError("Invalid topic")
         if args.action == "record":
-            os.execvp("ros2", ["ros2", "bag", "record", "-e", "^(" + "|".join(topics) + ")$"])
+            storage = ["-s", "mcap"] if args.mcap else []
+            os.execvp("ros2", ["ros2", "bag", "record", *storage, "-e", "^(" + "|".join(topics) + ")$"])
         os.execvp("ros2", ["ros2", "topic", "list", "-t"])
     gateway(cfg, args.action == "demo")
 

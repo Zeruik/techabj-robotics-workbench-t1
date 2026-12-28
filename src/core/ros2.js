@@ -213,6 +213,7 @@ export async function buildRosPackage({
   report = {},
   target = "humble",
   topics = [],
+  setup,
 }) {
   const checks = inspectRos(doc, files, name);
   if (checks.errors.length) throw Error(checks.errors.join("\n"));
@@ -262,7 +263,7 @@ export async function buildRosPackage({
     node.setAttribute("filename", "package://" + name + "/" + used.get(file));
   }
   const initial = new Map();
-  addKit(add, name, describeModel(doc), report, target, topics);
+  addKit(add, name, describeModel(doc), report, target, topics, setup);
   for (const j of describeModel(doc).joints) {
     if (!["revolute", "prismatic", "continuous"].includes(j.type) || j.mimic)
       continue;

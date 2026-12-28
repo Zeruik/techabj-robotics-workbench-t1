@@ -136,7 +136,7 @@ export function makeTemplate(kind, mm) {
   }
   if (kind === "exo") {
     body("pelvis", [0.1, c + 0.06, 0.075], 1.6, dark);
-    sensor("pelvis", "imu_link", [0, 0, 0.052]);
+    sensor("pelvis", "imu_back", [-0.075, 0, 0.052]);
     for (const s of [1, -1]) {
       const p = s > 0 ? "left_" : "right_";
       body(p + "thigh", [0.053, 0.052, a - 0.045], 0.8, blue, [0, 0, -a / 2]);
@@ -163,7 +163,8 @@ export function makeTemplate(kind, mm) {
         "revolute",
         'lower="-.35" upper=".35"',
       );
-      sensor(p + "shank", p + "imu_link", [0.044, 0, -b * 0.4]);
+      sensor(p + "thigh", "imu_" + p + "thigh", [0.05, 0, -a * 0.45]);
+      sensor(p + "shank", "imu_" + p + "shin", [0.044, 0, -b * 0.4]);
     }
   } else if (kind === "rover") {
     body("base_link", [c, b - 0.08, 0.08], 5, blue);

@@ -83,7 +83,7 @@ for (const file of readdirSync("dist", {
     !(
       rel === "index.html" ||
       publicFiles.delete(rel) ||
-      /^assets\/(?:vendor-[\w-]+|index)-[\w-]+\.(?:js|css)$/.test(rel)
+      /^assets\/(?:vendor-[\w-]+|index|rolldown-runtime|workspace\.worker|recording\.worker)-[\w-]+\.(?:js|css)$/.test(rel)
     )
   )
     throw Error("Unexpected asset " + name);
@@ -99,6 +99,7 @@ for (const file of readdirSync("dist", {
 }
 if (publicFiles.size) throw Error("Missing public files");
 write("main.go", readFileSync("scripts/windows/main.go"));
+write("studio.go", readFileSync("scripts/windows/studio.go"));
 write("ai.go", readFileSync("scripts/windows/ai.go"));
 // A stable module name keeps the host directory out of Go build metadata.
 const modulePath = "techabj.local/workbench/portable";
@@ -208,6 +209,7 @@ const entries = {
     "\ufeff" + read("docs/portable.txt").replace(/\r?\n/g, "\r\n"),
   ),
   "LICENSE.txt": readFileSync("LICENSE"),
+  "licenses/Studio.txt": Buffer.from(["node_modules/react/LICENSE", "node_modules/react-dom/LICENSE", "node_modules/scheduler/LICENSE", "node_modules/@mcap/core/LICENSE", "node_modules/@foxglove/cdr/LICENSE", "node_modules/@foxglove/crc/LICENSE.md", "node_modules/tslib/LICENSE.txt", "node_modules/heap-js/LICENSE", "node_modules/fzstd/LICENSE"].map(name=>name+"\n"+read(name)).join("\n\n")),
   "licenses/Draft.txt": readFileSync("public/Draft-LICENSE.txt"),
   "licenses/Go.txt": readFileSync(join(goroot, "LICENSE")),
   "licenses/Go-patents.txt": readFileSync(join(goroot, "PATENTS")),

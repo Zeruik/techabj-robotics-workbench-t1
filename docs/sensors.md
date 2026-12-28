@@ -26,7 +26,7 @@ vekiro-ros start
 | RS-485 / UART | 使用自动收发方向的 USB 转 485 适配器。设置波特率和校验位，按字节显示 HEX。输入不带 CRC 的 Modbus RTU 帧可自动追加低字节在前的 CRC16。接收块不代表完整协议帧。 |
 | SocketCAN | 通过板厂驱动和系统工具预先启用 can0 等接口并确认速率。经典 CAN 数据帧支持标准或扩展 ID，发送 1 至 8 字节。无 CAN FD、自动重发任务或厂商电机解码。应用禁发不等同于控制器硬件静默。 |
 
-**将 GPS 送入 ROS 2**：先断开调试台的 GPS 连接，再运行 `vekiro-ros configure`，分别选择 ESP32 串口和 GPS 串口并设置 GPS 波特率。运行 `vekiro-ros start` 后订阅 `/t1/gps/fix`（sensor_msgs/NavSatFix，传感器 QoS）。仅接收校验有效的 GGA，使用主机处理时间，椭球高按海拔加大地水准面差计算，缺少数据时为 NaN。无定位时状态为 NO_FIX。停止输出时应检查时间戳。未校准 GPS 天线与机体之间的变换。
+**将 GPS 送入 ROS 2**：先断开调试台的 GPS 连接，再运行 `vekiro-ros configure`，分别选择 ESP32 串口和 GPS 串口并设置 GPS 波特率。运行 `vekiro-ros start` 后订阅 `/t1/gps/fix`（sensor_msgs/NavSatFix，传感器 QoS）。仅接收校验有效的 GGA，使用主机接收时间，椭球高按海拔加大地水准面差计算，缺少数据时为 NaN。无定位时状态为 NO_FIX。停止输出时应检查时间戳。未校准 GPS 天线与机体之间的变换。
 
 位置隐藏仅适用于 GPS 预览。通用串口显示原始字节，ROS 话题和录制包会包含真实位置。仅本机使用时在各终端设置 `export ROS_LOCALHOST_ONLY=1`。不要公开上传含轨迹的录制文件。
 
@@ -43,7 +43,7 @@ vekiro-ros start
 {"id":"terrain","label":"stairs"}
 ```
 
-- gyro、accel、mag 按传感器 XYZ 顺序，单位分别为 rad/s、m/s²、T。发布 /t1/imu/位置/data_raw 和可选的 mag。未计算姿态，四个 MPU6050 无需伪造磁场值。连续两秒未收到 IMU 会提示。高频采集优先提高波特率或使用 UDP。
+- gyro、accel、mag 按传感器 XYZ 顺序，单位分别为 rad/s、m/s²、T。坐标系为 imu_位置，默认发布 /t1/imu/位置/data_raw 和可选的 mag。未计算姿态，四个 MPU6050 无需伪造磁场值。连续两秒未收到 IMU 会提示。高频采集优先提高波特率或使用 UDP。
 - 电机适配器须先按真实协议解码。每帧提供全部五项，发布到 /t1/motor/编号/字段名，另有 state（JointState）。默认编号 left_knee、right_knee。地形标签发布到 /t1/terrain。没有电机 CAN 指令或力矩闭环。
 - K230 输入可用 OpenCV 能解码的 RTSP/HTTP 地址或本地相机编号，输出 /t1/camera/image_raw/compressed。雷达由厂商 ROS 2 驱动发布 /scan，可将点云等话题加到 watch 列表。
-- 配置保存在 ~/.config/techabj-t1/sensors.json，支持修改 imus、motors、baud、namespace、watch 等。用 --config 指定另一份文件。只在可信隔离网络接收 UDP 和视频，UDP 无认证。网关使用主机处理时间，未做跨设备时钟同步、标定或传感器融合。不可直接用于穿戴控制。
+- 配置保存在 ~/.config/techabj-t1/sensors.json，支持修改 imus、motors、baud、namespace、watch 等。用 --config 指定另一份文件。只在可信隔离网络接收 UDP 和视频，UDP 无认证。网关在数据进入队列前记录主机接收时间，未做跨设备时钟同步、标定或传感器融合。不可直接用于穿戴控制。

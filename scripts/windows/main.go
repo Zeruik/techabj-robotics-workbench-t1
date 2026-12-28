@@ -63,6 +63,10 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Forbidden", 403)
 		return
 	}
+	if r.URL.Path == "/api/capture" {
+		studioAPI(w, r)
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/api/") {
 		assistant(w, r)
 		return
@@ -90,7 +94,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
 	h.Set("Cache-Control", "no-store")
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self' 'sha256-"+inlineHash+"'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-"+inlineHash+"'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 	h.Set("Content-Type", types[path.Ext(name)])
 	h.Set("Content-Length", fmt.Sprint(len(data)))
 	if r.Method == "GET" {

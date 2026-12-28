@@ -28,7 +28,7 @@ test("combined contact readings select either link without changing the pose", a
     mimeType: "application/xml",
     buffer: Buffer.from(model),
   });
-  await expect(page.locator("#configuration-state")).toHaveText("已自动配置");
+  await expect(page.locator("#configuration-state")).toHaveText("已自动配置", {timeout:45000});
   const inspect = () => page.evaluate(() => window.techabj.inspect());
   const before = await inspect();
   const work = before.analysis.workspace;

@@ -120,7 +120,7 @@ el("context").onchange = () => {
     );
   }
 };
-export async function openAssistant(plan = "") {
+export async function openAssistant(plan = "", question = "") {
   if (dialog.open) return;
   context = plan;
   el("context").checked = !!plan;
@@ -129,7 +129,7 @@ export async function openAssistant(plan = "") {
         "仅返回符合上述格式的 JSON 配置。",
         "Return JSON only, following the schema above.",
       )
-    : "";
+    : question;
   resetAnswer();
   provider.options[1].textContent = tr("智谱 GLM", "GLM");
   provider.options[4].textContent = tr("Ollama 本机", "Local Ollama");

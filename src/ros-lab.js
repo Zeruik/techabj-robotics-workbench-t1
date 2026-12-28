@@ -1,5 +1,5 @@
 import { templates, makeTemplate } from "./core/ros-templates.js";
-import { channels, jointRows, checkTopics, systems } from "./core/ros-kit.js";
+import { channels, jointRows, systems } from "./core/ros-kit.js";
 import "./ros-lab.css";
 const by = (id) => document.getElementById(id);
 export function openLab(tr, apply) {
@@ -20,8 +20,8 @@ export function openLab(tr, apply) {
     exo: [
       tr("下肢外骨骼", "Exoskeleton"),
       tr(
-        "双侧髋、膝、踝 · 6 个转动关节 · 骨盆及双小腿 IMU",
-        "Six joints and three IMUs on pelvis and shanks",
+        "背部九轴 + 左右大小腿四路 IMU · 双侧髋、膝、踝 · 六个关节",
+        "Five IMUs on back, thighs and shanks · six hip, knee and ankle joints",
       ),
     ],
     rover: [
@@ -86,9 +86,8 @@ export function openLab(tr, apply) {
   };
   d.showModal();
 }
-export function mountKit(model, pose, tr, reset) {
-  const host = by("ros-kit"),
-    previous = reset ? null : readKit();
+export function mountKit(model, pose, tr, previous) {
+  const host = by("ros-kit");
   const choices = channels(model),
     joints = jointRows(model, pose);
   host.innerHTML = `<div class="kit-top"><select id="kit-system" aria-label="ROS 2" class="number-field"></select><span></span></div>
@@ -152,17 +151,4 @@ export function readKit() {
     }),
   );
   return { target: by("kit-system")?.value ?? "humble", streams };
-}
-export function kitForExport(model, current) {
-  if (!current || !by("kit-system"))
-    return { target: "humble", topics: checkTopics(channels(model)) };
-  const { target, streams } = readKit();
-  return {
-    target,
-    topics: checkTopics(
-      streams
-        .filter((s) => s.enabled)
-        .map(({ topic, frame, type }) => ({ topic, frame, type })),
-    ),
-  };
 }

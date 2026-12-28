@@ -29,6 +29,7 @@ const rootFiles = new Set([
   "CONTRIBUTING.md",
   "playwright.config.js",
   "vite.config.js",
+  "tsconfig.json",
   "启动.bat",
   "关闭.bat",
 ]);
@@ -65,6 +66,9 @@ const binaryExtensions = new Set([
 ]);
 const allowedExtensions = new Set([
   ".go",
+  ".rs",
+  ".ts",
+  ".tsx",
   ".js",
   ".mjs",
   ".cjs",

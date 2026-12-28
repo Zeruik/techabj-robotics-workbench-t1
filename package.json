@@ -1,6 +1,6 @@
 {
   "name": "vekiro",
-  "version": "2.0.1",
+  "version": "3.0.0",
   "private": true,
   "description": "Vekiro Robotics Workbench for local URDF configuration, self-collision analysis and ROS 2 export.",
   "homepage": "https://github.com/Zeruik/vekiro",
@@ -10,6 +10,8 @@
   },
   "type": "module",
   "scripts": {
+    "kernel":"node scripts/build-kernel.mjs",
+    "typecheck":"tsc -p tsconfig.json",
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "package:deb": "npm run build && python3 scripts/package-deb.py",
@@ -22,15 +24,24 @@
     "test:win": "node scripts/test-windows.mjs"
   },
   "dependencies": {
+    "@foxglove/cdr": "3.5.1",
+    "@mcap/core": "2.4.0",
     "fflate": "^0.8.4",
+    "fzstd": "0.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "three": "^0.188.0",
     "three-mesh-bvh": "^0.10.1",
     "urdf-loader": "0.13.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
     "@xmldom/xmldom": "^0.9.12",
     "prettier": "^3.10.3",
+    "typescript": "5.9.3",
     "vite": "^8.4.6"
   }
 }

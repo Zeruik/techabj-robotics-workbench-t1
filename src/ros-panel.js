@@ -1,7 +1,9 @@
 import { openAssistant } from "./assistant.js";
 import { preparePlan, describeModel } from "./core/configuration.js";
 import { packageName, inspectRos, buildRosPackage } from "./core/ros2.js";
-import { mountKit, kitForExport } from "./ros-lab.js";
+import { mountKit, readKit } from "./ros-lab.js";
+import { portableProject, exportKit } from "./core/studio-project.js";
+import { checkTopics } from "./core/ros-kit.js";
 const $ = (id) => document.getElementById(id);
 const labels = {
   title: ["配置检查与 ROS 2 导出", "Configuration review & ROS 2 export"],
@@ -48,6 +50,7 @@ const labels = {
 };
 export function setupRosPanel({
   state,
+  updateProject,
   apply,
   configure,
   stop,
@@ -92,7 +95,7 @@ export function setupRosPanel({
   function getName(s) {
     return name && modelRevision === s.revision
       ? name
-      : packageName(s.doc.documentElement.getAttribute("name"));
+      : s.studio?.packageName || packageName(s.doc.documentElement.getAttribute("name"));
   }
   function draft() {
     const s = ready();
@@ -233,9 +236,11 @@ export function setupRosPanel({
   }
   function open() {
     const s = ready();
-    mountKit(describeModel(s.doc), s.pose, tr, modelRevision !== s.revision);
+    const model = describeModel(s.doc);
+    const settings = portableProject(model,s.studio);
+    mountKit(model, s.pose, tr, settings);
+    name = settings.packageName || packageName(model.robot);
     if (modelRevision !== s.revision) {
-      name = packageName(s.doc.documentElement.getAttribute("name"));
       modelRevision = s.revision;
       dialog
         .querySelectorAll('input[type="number"]')
@@ -299,8 +304,11 @@ export function setupRosPanel({
     exporting = true;
     $("ros-download").disabled = true;
     try {
+      const edited = dialog.open && modelRevision === s.revision ? readKit() : s.studio;
+      if (edited?.streams) checkTopics(edited.streams.filter(row=>row.enabled));
       const bytes = await buildRosPackage({
-        ...kitForExport(summary, modelRevision === s.revision),
+        ...exportKit(summary,edited),
+        setup:s.studio?.setup,
         doc: s.doc,
         files: s.files,
         name: selected,
@@ -342,6 +350,16 @@ export function setupRosPanel({
   dialog.addEventListener("input", (e) => {
     clear();
     if (e.target.id === "ros-package") refresh();
+    if (e.target.closest("#ros-kit") || e.target.id === "ros-package") {
+      const s=state();
+      if (!s.doc || s.revision !== modelRevision) return;
+      const value = readKit();
+      try {
+        checkTopics(value.streams.filter(row=>row.enabled));
+        if (/^[a-z][a-z0-9_]{0,62}$/.test(name))
+          updateProject({...value,packageName:name});
+      } catch { /* Invalid edits are displayed on export, never persisted. */ }
+    }
   });
   $("ros-report").onclick = run(() => {
     const s = ready();

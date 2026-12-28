@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory() as tmp:
             required.remove(rel)
             if data != (Path("public") / rel).read_bytes():
                 raise ValueError("Stale " + rel)
-        elif rel != "index.html" and not re.fullmatch(r"assets/(?:vendor-[\w-]+|index)-[\w-]+\.(js|css)", rel):
+        elif rel != "index.html" and not re.fullmatch(r"assets/(?:vendor-[\w-]+|index|rolldown-runtime|workspace\.worker|recording\.worker)-[\w-]+\.(js|css)", rel):
             raise ValueError("Unexpected " + rel)
         if re.search(rb"(?i)(?:[a-z]:[\\/]+users[\\/]|/home/[\w.-]+/|/Users/[\w.-]+/|gh[pousr]_\w{30})", data):
             raise ValueError("Check privacy: " + rel)
@@ -76,6 +76,7 @@ with tempfile.TemporaryDirectory() as tmp:
     write("usr/bin/techabj-ros", Path("scripts/techabj-ros.py").read_text(), 0o755)
     write("usr/bin/techabj-debug", Path("scripts/techabj-debug.py").read_text(), 0o755)
     write("usr/share/techabj-t1/t1_io.py", Path("scripts/t1_io.py").read_text())
+    write("usr/share/techabj-t1/vekiro_stream.py", Path("scripts/vekiro_stream.py").read_text())
     write("usr/share/applications/techabj-debug.desktop", """[Desktop Entry]
 Type=Application
 Name=Vekiro Device Console
@@ -90,6 +91,7 @@ Categories=Development;Science;
     licenses = ["LICENSE", "public/Draft-LICENSE.txt", "public/robots/unitree-go2/LICENSE",
                 "public/robots/unitree-go2/SOURCE.md", "docs/licenses/urdf-loader.txt",
                 *[f"node_modules/{pkg}/LICENSE" for pkg in ("three", "three-mesh-bvh", "fflate")]]
+    licenses.extend(["node_modules/react/LICENSE", "node_modules/react-dom/LICENSE", "node_modules/scheduler/LICENSE", "node_modules/@mcap/core/LICENSE", "node_modules/@foxglove/cdr/LICENSE", "node_modules/@foxglove/crc/LICENSE.md", "node_modules/tslib/LICENSE.txt", "node_modules/heap-js/LICENSE", "node_modules/fzstd/LICENSE"])
     notices = [name + "\n" + Path(name).read_text() for name in licenses]
     notices.append(Path("node_modules/urdf-loader/README.md").read_text().split("# LICENSE")[-1])
     write("usr/share/doc/techabj-t1/copyright", "\n\n".join(notices))

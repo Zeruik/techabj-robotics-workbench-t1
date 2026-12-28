@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { unzipSync, strFromU8 } from "fflate";
 for (const [kind, count, streams] of [
-  ["exo", 6, 3],
+  ["exo", 6, 5],
   ["rover", 2, 5],
   ["rig", 0, 6],
 ]) {

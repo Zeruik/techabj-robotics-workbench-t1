@@ -1,3 +1,4 @@
+import {testStudio} from "./test-studio.mjs";
 import {testAI} from "./test-ai.mjs";
 import { chromium, expect } from "@playwright/test";
 import { spawn } from "node:child_process";
@@ -103,6 +104,7 @@ try {
     );
     const model = await page.evaluate(() => window.techabj.inspect());
     assert.equal(model.links.length, 42);
+    await testStudio(page);
     await testAI(page,"Ubuntu");
     assert.equal(model.joints.length, 41);
     await exportModel(page, "go2");

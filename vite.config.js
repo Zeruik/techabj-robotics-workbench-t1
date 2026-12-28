@@ -60,6 +60,7 @@ export default defineConfig({
               test: /node_modules[\\/]three-mesh-bvh/,
             },
             { name: "vendor-urdf", test: /node_modules[\\/]urdf-loader/ },
+            { name: "vendor-react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: "vendor-project", test: /node_modules[\\/]fflate/ },
           ],
         },
